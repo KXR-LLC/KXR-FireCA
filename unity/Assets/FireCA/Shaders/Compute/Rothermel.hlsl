@@ -34,6 +34,10 @@ struct FuelConstants
 float FireCA_Damping(float r)
 {
     r = saturate(r);
+    // The polynomial is 0 at the moisture of extinction. Float rounding of the moisture weights and of the
+    // polynomial leaves about 1e-7 there, so a ratio within 1e-6 of 1 gives 0 (decision D39).
+    if (r >= 0.999999)
+        return 0.0;
     return max(0.0, 1.0 - 2.59 * r + 5.11 * r * r - 3.52 * r * r * r);
 }
 
@@ -55,36 +59,36 @@ void FireCA_Behavior(FuelConstants k, float m1, float m10, float m100, float mLi
         return;
 
     m1 = clamp(m1, 0.01, 0.60);
-    float3 md = float3(m1, m10, m100);
+    precise float3 md = float3(m1, m10, m100);
 
     // Midflame wind, ft/min.
-    float windSpeed = length(surfaceWind);
-    float U = FireCA_WindAdjustmentFactor(k.depthFt) * windSpeed * FIRECA_MPS_TO_FT_PER_MIN;
+    precise float windSpeed = length(surfaceWind);
+    precise float U = FireCA_WindAdjustmentFactor(k.depthFt) * windSpeed * FIRECA_MPS_TO_FT_PER_MIN;
 
-    float mDead = dot(k.deadMoistureW, md);
-    float etaDead = FireCA_Damping(mDead / k.mxDead);
+    precise float mDead = dot(k.deadMoistureW, md);
+    precise float etaDead = FireCA_Damping(mDead / k.mxDead);
 
-    float mFine = dot(k.fineMoistureW, md);
-    float mxLive = max(k.mxDead, 2.9 * k.liveRatioW * (1.0 - mFine / k.mxDead) - 0.226);
-    float etaLive = k.hasLive > 0.5 ? FireCA_Damping(mLive / mxLive) : 0.0;
+    precise float mFine = dot(k.fineMoistureW, md);
+    precise float mxLive = max(k.mxDead, 2.9 * k.liveRatioW * (1.0 - mFine / k.mxDead) - 0.226);
+    precise float etaLive = k.hasLive > 0.5 ? FireCA_Damping(mLive / mxLive) : 0.0;
 
-    float IR = k.irDeadCoef * etaDead + k.irLiveCoef * etaLive;                 // Btu/ft2/min
-    float sink = dot(k.sinkDeadW, 250.0 + 1116.0 * md) + k.sinkLiveW * (250.0 + 1116.0 * mLive);
-    float R0 = sink > 0.0 ? IR * k.xi / sink : 0.0;                             // ft/min
+    precise float IR = k.irDeadCoef * etaDead + k.irLiveCoef * etaLive;                 // Btu/ft2/min
+    precise float sink = dot(k.sinkDeadW, 250.0 + 1116.0 * md) + k.sinkLiveW * (250.0 + 1116.0 * mLive);
+    precise float R0 = sink > 0.0 ? IR * k.xi / sink : 0.0;                             // ft/min
 
-    float slope = length(gradient);
-    float phiW = U > 0.0 ? k.windC * pow(U, k.windB) * k.windK : 0.0;
-    float phiS = k.slopeK * slope * slope;
+    precise float slope = length(gradient);
+    precise float phiW = U > 0.0 ? k.windC * pow(U, k.windB) * k.windK : 0.0;
+    precise float phiS = k.slopeK * slope * slope;
 
     // The wind factor points where the wind goes. The slope factor points upslope.
-    float2 windDir = windSpeed > 1.0e-6 ? surfaceWind / windSpeed : float2(0.0, 0.0);
-    float2 upslopeDir = slope > 1.0e-6 ? gradient / slope : float2(0.0, 0.0);
-    float2 V = phiW * windDir + phiS * upslopeDir;
-    float phiE = length(V);
-    float2 headDir = phiE > 1.0e-9 ? V / phiE : float2(0.0, 0.0);
+    precise float2 windDir = windSpeed > 1.0e-6 ? surfaceWind / windSpeed : float2(0.0, 0.0);
+    precise float2 upslopeDir = slope > 1.0e-6 ? gradient / slope : float2(0.0, 0.0);
+    precise float2 V = phiW * windDir + phiS * upslopeDir;
+    precise float phiE = length(V);
+    precise float2 headDir = phiE > 1.0e-9 ? V / phiE : float2(0.0, 0.0);
     if (phiE <= 1.0e-9)
         phiE = 0.0;
-    float Ueff = phiE > 0.0 ? pow(phiE / (k.windC * k.windK), 1.0 / k.windB) : 0.0;   // ft/min
+    precise float Ueff = phiE > 0.0 ? pow(phiE / (k.windC * k.windK), 1.0 / k.windB) : 0.0;   // ft/min
 
     // Wind limit.
     if (Ueff > 0.9 * IR)
@@ -93,13 +97,13 @@ void FireCA_Behavior(FuelConstants k, float m1, float m10, float m100, float mLi
         phiE = Ueff > 0.0 ? k.windC * pow(Ueff, k.windB) * k.windK : 0.0;
     }
 
-    float Rhead = R0 * (1.0 + phiE);                                            // ft/min
-    float LB = min(8.0, 1.0 + 0.25 * (Ueff / 88.0));
-    float ecc = sqrt(max(0.0, LB * LB - 1.0)) / LB;
+    precise float Rhead = R0 * (1.0 + phiE);                                            // ft/min
+    precise float LB = min(8.0, 1.0 + 0.25 * (Ueff / 88.0));
+    precise float ecc = sqrt(max(0.0, LB * LB - 1.0)) / LB;
 
-    float tR = k.residenceMin * 60.0;                                           // s
-    float byram = IR * k.residenceMin * Rhead / 60.0;                           // Btu/ft/s
-    float flameFt = byram > 0.0 ? 0.45 * pow(byram, 0.46) : 0.0;
+    precise float tR = k.residenceMin * 60.0;                                           // s
+    precise float byram = IR * k.residenceMin * Rhead / 60.0;                           // Btu/ft/s
+    precise float flameFt = byram > 0.0 ? 0.45 * pow(byram, 0.46) : 0.0;
 
     if (Rhead <= 0.0)
     {

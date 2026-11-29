@@ -140,6 +140,67 @@ namespace FireCA
                 vegetation.Visible = false;
             }
 
+            // The Map View as the Main View, with the 3D view in the Inset (milestone M10): the frame rate with the
+            // Sim Clock paused and at 60x.
+            var map = FindFirstObjectByType<MapView>();
+            if (map != null)
+            {
+                map.SetMapIsMain(true);
+                yield return Wait(SettleSeconds);
+                var mapPaused = new Measurement();
+                yield return Measure(PresetSeconds, mapPaused);
+                Field("mapMainPausedFps", mapPaused.MeanFps);
+                yield return TimeScaleRun("mapMain60x", 60f, 2);
+                _app.Clock.Playing = false;
+                map.SetMapIsMain(false);
+                yield return null;
+            }
+
+            // Lesson Mode (milestone M12): the achieved time scale at a requested 240, with no Wind Nest, after the
+            // same warm-up. A change of the mode resets the Scenario.
+            _app.LessonMode = true;
+            while (_app.Scheduler.SpinningUp) yield return null;
+            _app.CouplingGain = 1f;
+            _app.Clock.SetTimeScale(240f);
+            _app.Clock.Playing = true;
+            float lessonStart = Time.realtimeSinceStartup;
+            while (_app.Clock.Seconds < WarmUpSimSeconds && Time.realtimeSinceStartup - lessonStart < 120f) yield return null;
+            Field("lessonWarmUpRealSeconds", Time.realtimeSinceStartup - lessonStart);
+            yield return TimeScaleRun("lesson240x", 240f, 0);
+            Field("lessonBurnedAreaHa", (float)_app.Spread.BurnedAreaHa);
+            Field("lessonStepWarnings", (int)_app.Spread.StepWarnings);
+            // The firebrand update and the breach pass (milestone M14), on the fire of the Lesson Mode run.
+            _app.Clock.Playing = false;
+            yield return null;
+            var brands = FindFirstObjectByType<Firebrands>();
+            var suppression = FindFirstObjectByType<Suppression>();
+            if (brands != null && suppression != null && _app.Scenario.Data.ignitions.Length > 0)
+            {
+                SpreadSolver lessonSpread = _app.Spread;
+                lessonSpread.RefreshStatsNow();
+                Field("passTimingBurnedAreaHa", (float)lessonSpread.BurnedAreaHa);
+                Field("passTimingActiveBlocks", lessonSpread.ActiveBlocks);
+                _app.FirebrandsEnabled = true;
+                long tick = _app.Scheduler.TickNumber + 100000;
+                brands.RunUpdate(tick++, true);
+                Field("firebrandUpdateMs", TimeGpu(() => brands.RunUpdate(tick++, true), 40));
+                Field("firebrandsInFlight", (int)brands.ReadStats().InFlight);
+                // A dozer line across the fire turns the Treatment on. The first pass compiles the shader variant.
+                var ignition = _app.Scenario.Data.ignitions[0];
+                suppression.BuildLineNow(new[] { new Vector2(ignition.xM - 800f, ignition.zM + 100f), new Vector2(ignition.xM + 800f, ignition.zM + 100f) }, true);
+                lessonSpread.BenchmarkBreach();
+                Field("breachPassMs", TimeGpu(() => lessonSpread.BenchmarkBreach(), 40));
+                Field("fireStepsPerTick", _app.Scheduler.LessonFireSteps);
+            }
+            _app.LessonMode = false;
+            while (_app.Scheduler.SpinningUp) yield return null;
+            _app.CouplingGain = 1f;
+            _app.Clock.SetTimeScale(240f);
+            _app.Clock.Playing = true;
+            float againStart = Time.realtimeSinceStartup;
+            while (_app.Clock.Seconds < WarmUpSimSeconds && Time.realtimeSinceStartup - againStart < 120f) yield return null;
+            _app.Clock.Playing = false;
+
             // Compute passes, timed with the GPU idle between the passes.
             _app.SchedulerEnabled = false;
             yield return null;

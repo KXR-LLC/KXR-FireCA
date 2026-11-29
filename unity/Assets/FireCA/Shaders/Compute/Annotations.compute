@@ -1,0 +1,97 @@
+// The GPU work of the Annotations (docs/06-instruction-tools.md): the mask of a Prediction, the cell counts of the
+// scoring, and the perimeter count of the Fire size tool.
+#pragma kernel RasterizeKernel
+#pragma kernel ScoreKernel
+#pragma kernel PerimeterKernel
+
+#include "FireCACommon.hlsl"
+
+int _FireGridSize;          // Fire Grid cells per side
+float _FireCellSize;        // m
+int _PolygonCount;          // corners of the polygon
+float4 _PolygonBounds;      // min X, min Z, max X, max Z (m)
+float4 _ScoreTimes;         // x: creation time of the Prediction (s), y: target time (s), z: Sim Clock (s)
+
+StructuredBuffer<float2> _Polygon;      // corners, world X and Z (m)
+Texture2D<float> _Fuel;
+Texture2D<float> _ArrivalRead;
+Texture2D<float> _MaskRead;
+RWTexture2D<float> _MaskOut;
+// Score: 0 predicted growth, 1 actual growth, 2 hit, 3 over, 4 under. Perimeter: 0 border cell edges, 1 ignited cells.
+RWStructuredBuffer<uint> _Counts;
+
+// Writes 1 to each cell with its center inside the polygon, and 0 to every other cell. Even-odd rule.
+[numthreads(8, 8, 1)]
+void RasterizeKernel(uint3 id : SV_DispatchThreadID)
+{
+    if ((int)id.x >= _FireGridSize || (int)id.y >= _FireGridSize)
+        return;
+    float2 p = (float2(id.xy) + 0.5) * _FireCellSize;
+    float inside = 0.0;
+    if (p.x >= _PolygonBounds.x && p.y >= _PolygonBounds.y && p.x <= _PolygonBounds.z && p.y <= _PolygonBounds.w)
+    {
+        bool odd = false;
+        float2 a = _Polygon[_PolygonCount - 1];
+        for (int k = 0; k < _PolygonCount; k++)
+        {
+            float2 b = _Polygon[k];
+            if ((a.y > p.y) != (b.y > p.y))
+            {
+                float x = a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x);
+                if (p.x < x)
+                    odd = !odd;
+            }
+            a = b;
+        }
+        inside = odd ? 1.0 : 0.0;
+    }
+    _MaskOut[id.xy] = inside;
+}
+
+// Counts the cell sets of the scoring. P: burnable cells of the mask. A: cells with an Arrival Time at or before the
+// target time. S: cells with an Arrival Time at or before the creation time.
+[numthreads(8, 8, 1)]
+void ScoreKernel(uint3 id : SV_DispatchThreadID)
+{
+    if ((int)id.x >= _FireGridSize || (int)id.y >= _FireGridSize)
+        return;
+    uint fuel = FireCA_LoadFuelCode(_Fuel, id.xy);
+    float arrival = _ArrivalRead[id.xy];
+    bool p = _MaskRead[id.xy] > 0.5 && FireCA_IsBurnable(fuel);
+    bool s = arrival <= _ScoreTimes.x;
+    bool a = arrival <= _ScoreTimes.y;
+    bool predicted = p && !s;
+    bool actual = a && !s;
+    if (!predicted && !actual)
+        return;
+    if (predicted) InterlockedAdd(_Counts[0], 1u);
+    if (actual) InterlockedAdd(_Counts[1], 1u);
+    if (predicted && actual) InterlockedAdd(_Counts[2], 1u);
+    if (predicted && !actual) InterlockedAdd(_Counts[3], 1u);
+    if (actual && !predicted) InterlockedAdd(_Counts[4], 1u);
+}
+
+bool IgnitedAt(int2 cell)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.x >= _FireGridSize || cell.y >= _FireGridSize)
+        return false;
+    return _ArrivalRead[cell] <= _ScoreTimes.z;
+}
+
+// Counts the cell edges between an ignited cell and a cell that is not ignited, at the Sim Clock time.
+[numthreads(8, 8, 1)]
+void PerimeterKernel(uint3 id : SV_DispatchThreadID)
+{
+    if ((int)id.x >= _FireGridSize || (int)id.y >= _FireGridSize)
+        return;
+    int2 cell = int2(id.xy);
+    if (!IgnitedAt(cell))
+        return;
+    uint edges = 0u;
+    if (!IgnitedAt(cell + int2(1, 0))) edges++;
+    if (!IgnitedAt(cell + int2(-1, 0))) edges++;
+    if (!IgnitedAt(cell + int2(0, 1))) edges++;
+    if (!IgnitedAt(cell + int2(0, -1))) edges++;
+    if (edges > 0u) InterlockedAdd(_Counts[0], edges);
+    InterlockedAdd(_Counts[1], 1u);
+}

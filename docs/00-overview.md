@@ -43,9 +43,39 @@ Each term has one meaning in the project. Use each term exactly as written.
 | Overlay | One data layer drawn in color on the Terrain Mesh. |
 | Wind Particles | The GPU particles that trace the wind field. |
 | Smoke Pass | The HDRP Custom Pass that draws the smoke volume. |
-| Tool Bar | The row of buttons at the top left of the screen: the gear button and the toggles for the ignite tool, the Sim Clock, and the orbit tool. |
+| Tool Bar | The row of buttons at the top left of the screen: the gear button, the toggles for the ignite tool, the Sim Clock, and the orbit tool, the view buttons, and the tools of the Map View. |
 | Control Panel | The runtime UI for Scenario, time, weather, ignition, and display controls. The gear button of the Tool Bar opens the Control Panel. |
 | Stats HUD | The runtime readout at the top right of the screen. One tab shows the conditions of the run, and one tab shows cell counts, step times, and time scale. |
+
+| Main View | The view that fills the screen: the 3D view or the Map View. |
+| Inset | The small frame at the bottom right of the screen that shows the view that is not the Main View. |
+| Map View | The top-down map of the Scenario, drawn by the Map Shader. |
+| Map Shader | The shader that draws the Map View from the simulation textures in one pass. |
+| Map Overlay | The Overlay that the Map View shows. The Map Overlay is independent of the Overlay of the 3D view. |
+| Annotation | One object that the user draws on the Map View: a Measurement, a Prediction, or an Order. |
+| Measurement | An Annotation that reports a length, an area, or both. |
+| Prediction | An Annotation that holds a drawn fire shape, a label, and a target time. |
+| Score Card | The panel that shows the result of a Prediction or of a plan. |
+| Probe | A pin at one Fire Grid cell. The app has at most four Probes: A, B, C, and D. |
+| Probe Panel | The panel that shows the present values at one Probe. |
+| Graph Panel | The panel that shows the history of values at the Probes. |
+| Lesson Mode | The mode in which the Step Scheduler runs a fixed schedule, so that a run is repeatable. |
+| Tick | One unit of the fixed schedule of Lesson Mode. One Tick is `dtWind` (2 s) of the Sim Clock. |
+| Action Log | The list of user actions of a run, each with the Tick at which the action took effect. |
+| Snapshot | A stored copy of the full simulation state at one Tick. |
+| Ghost Run | The stored Arrival Time of an earlier run from a Snapshot, drawn as an outline for comparison. |
+| Baseline Run | The Ghost Run of a run with no suppression actions. |
+| Unit System | The setting that selects SI units or US fire units for every readout. |
+| Treatment | The Fire Grid texture that holds the Firelines, the retardant coverage, and the water coverage. |
+| Fireline | A strip of cells with the fuel removed, built by a hand crew or a dozer. |
+| Breach | The failure of one Fireline cell or one retardant cell. A breached cell burns as if the cell had no Treatment. |
+| Burnout | Fire that a crew sets on purpose along the fire side of a Fireline. |
+| Drop | One load of retardant or water from an aircraft. |
+| Resource | One unit that does suppression work: a hand crew, a dozer, an air tanker, or a helicopter. |
+| Order | An Annotation that tells one Resource what to do and where. |
+| Resource Panel | The panel that lists each Resource with its state and its Orders. |
+| Firebrand | One burning particle that the fire launches and the wind carries. |
+| Spot Fire | A fire that a Firebrand starts. |
 
 ## Scope
 
@@ -61,11 +91,11 @@ KXR-FireCA will do the items in this list.
 KXR-FireCA will not do the items in this list in the first six milestones.
 
 1. Crown fire.
-2. Spotting from embers.
-3. Suppression actions.
-4. Canopy sheltering of wind and sunlight.
-5. VR or mixed reality output.
-6. Operational fire forecasts.
+2. Canopy sheltering of wind and sunlight.
+3. VR or mixed reality output.
+4. Operational fire forecasts.
+
+Milestone M13 brings suppression actions into scope, and milestone M14 brings spotting from embers into scope (`07-suppression-spotting.md`).
 
 **Note:** The Wind Solver is a visualization-grade fluid solver. The Wind Solver is not a validated atmospheric model. The Rothermel spread values are quantitatively checked against the Reference Cases. The wind values are plausible and are not validated against field data.
 
@@ -108,6 +138,19 @@ The Step Scheduler runs the steps below in each frame, in the order given.
 8. Update the Wind Particles, then render.
 
 The Stats HUD will show the requested time scale and the achieved time scale. The two values differ when a step budget is spent.
+
+### Lesson Mode
+
+In Lesson Mode, the Step Scheduler runs a fixed schedule in place of the steps above (`06-instruction-tools.md`, decision D38 in `decisions.md`). The Step Scheduler runs whole Ticks only, at most 4 Ticks per frame. One Tick is `dtWind` (2 s) of the Sim Clock, and one Tick runs the steps below, in the order given.
+
+1. Apply each action of the Action Log with the number of the Tick, and each Scenario ignition that is due. Place the Wind Nest after the first ignition.
+2. Run one Wind step. A placed Wind Nest runs its 2 steps.
+3. Run the Weather Model update when the Tick number is a multiple of 30, and after a change of a manual weather value.
+4. Run 4 Fire steps of 0.5 s each. The size of a Fire step does not come from the largest rate of spread.
+5. Run the Resource update and the firebrand update (`07-suppression-spotting.md`).
+6. Add `dtWind` to the Sim Clock.
+
+After the Ticks of a frame, the app waits for the GPU. Lesson Mode is on at startup.
 
 ## Fixed Decisions
 

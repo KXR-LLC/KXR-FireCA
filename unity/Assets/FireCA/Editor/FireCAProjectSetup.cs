@@ -129,6 +129,31 @@ namespace FireCA.Editor
             vegetation.PlantModelData = AssetDatabase.LoadAssetAtPath<TextAsset>(PlantModels.DataPath);
             vegetation.LeafAtlas = EnsureLeafAtlas();
             EditorUtility.SetDirty(vegetation);
+            // The Map View and the Annotation tools (docs/06-instruction-tools.md).
+            var map = appObject.GetComponent<MapView>() ?? appObject.AddComponent<MapView>();
+            map.MapMaterial = EnsureMaterial(SettingsFolder + "/MapView.mat", "Assets/FireCA/Shaders/Graphs/MapView.shader");
+            EditorUtility.SetDirty(map);
+            var annotations = appObject.GetComponent<AnnotationTools>() ?? appObject.AddComponent<AnnotationTools>();
+            annotations.AnnotationCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/FireCA/Shaders/Compute/Annotations.compute");
+            annotations.LineMaterial = EnsureLineMaterial();
+            EditorUtility.SetDirty(annotations);
+            var probes = appObject.GetComponent<Probes>() ?? appObject.AddComponent<Probes>();
+            probes.ProbeCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/FireCA/Shaders/Compute/Probes.compute");
+            EditorUtility.SetDirty(probes);
+            var snapshots = appObject.GetComponent<Snapshots>() ?? appObject.AddComponent<Snapshots>();
+            snapshots.LessonCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/FireCA/Shaders/Compute/Lesson.compute");
+            EditorUtility.SetDirty(snapshots);
+            // The Resources and the Treatment (docs/07-suppression-spotting.md).
+            var suppression = appObject.GetComponent<Suppression>() ?? appObject.AddComponent<Suppression>();
+            suppression.SuppressionCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/FireCA/Shaders/Compute/Suppression.compute");
+            suppression.Settings = EnsureSuppressionSettings();
+            EditorUtility.SetDirty(suppression);
+            // The Firebrands (docs/07-suppression-spotting.md). The tunables are in the same settings asset.
+            var firebrands = appObject.GetComponent<Firebrands>() ?? appObject.AddComponent<Firebrands>();
+            firebrands.FirebrandCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/FireCA/Shaders/Compute/Firebrands.compute");
+            firebrands.BrandMaterial = EnsureMaterial(SettingsFolder + "/Firebrands.mat", "Assets/FireCA/Shaders/Graphs/Firebrands.shader");
+            firebrands.Settings = EnsureSuppressionSettings();
+            EditorUtility.SetDirty(firebrands);
             var slice = appObject.GetComponent<SlicePlane>() ?? appObject.AddComponent<SlicePlane>();
             slice.SliceMaterial = EnsureMaterial(SettingsFolder + "/SlicePlane.mat", "Assets/FireCA/Shaders/Graphs/SlicePlane.shader");
             EditorUtility.SetDirty(slice);
@@ -190,6 +215,37 @@ namespace FireCA.Editor
             importer.textureCompression = TextureImporterCompression.CompressedHQ;
             importer.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Texture2D>(PlantModels.LeafAtlasPath);
+        }
+
+        /// <summary>The asset with the tunables of the suppression tools that are assumptions.</summary>
+        static SuppressionSettings EnsureSuppressionSettings()
+        {
+            const string path = SettingsFolder + "/SuppressionSettings.asset";
+            var asset = AssetDatabase.LoadAssetAtPath<SuppressionSettings>(path);
+            if (asset == null)
+            {
+                asset = ScriptableObject.CreateInstance<SuppressionSettings>();
+                AssetDatabase.CreateAsset(asset, path);
+            }
+            return asset;
+        }
+
+        /// <summary>The material of the Measurement lines in the 3D view: an unlit color.</summary>
+        static Material EnsureLineMaterial()
+        {
+            const string path = SettingsFolder + "/MeasurementLine.mat";
+            var shader = Shader.Find("HDRP/Unlit");
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader) { name = "MeasurementLine" };
+                AssetDatabase.CreateAsset(material, path);
+            }
+            else if (material.shader != shader) material.shader = shader;
+            material.SetColor("_UnlitColor", new Color(0.91f, 0.94f, 0.97f, 1f));
+            UnityEditor.Rendering.HighDefinition.HDShaderUtils.ResetMaterialKeywords(material);
+            EditorUtility.SetDirty(material);
+            return material;
         }
 
         static Material EnsureMaterial(string materialPath, string shaderPath)

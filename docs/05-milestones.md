@@ -18,6 +18,16 @@
 | M4 | Fire wind | The fire heats the air, a plume rises, and smoke fills the canyon |
 | M5 | Demo | Tuned performance, camera presets, and a scripted demo run |
 | M6 | Real canyon | A named canyon from USGS and LANDFIRE data |
+| M7 | Wind Nest | A finer wind grid around the fire |
+| M8 | Vegetation | Trees, shrubs, and dead wood that show the fuel and the fire |
+| M9 | Interface | A Tool Bar, a Control Panel with tabs, and an orbit tool |
+| M10 | Map and prediction | A top-down map with measurement tools. The class draws a prediction and gets a score. |
+| M11 | Probe | A pin on the terrain with the conditions, the reasons, and the graphs |
+| M12 | Lesson Mode | A fire that repeats exactly, Snapshots, and a Ghost Run for comparison |
+| M13 | Resources | Crews, a dozer, and aircraft that build line and drop retardant in realistic time |
+| M14 | Breach and Firebrands | Lines that fail under long flames, and Spot Fires from Firebrands |
+
+`08-milestones-m10-m14.md` holds the build order and the acceptance criteria of M10 to M14.
 
 ## M0: Terrain
 

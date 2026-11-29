@@ -1,0 +1,390 @@
+// The Firebrands (docs/07-suppression-spotting.md, "Firebrands", and docs/decisions.md, decision D40).
+// A flaming cell launches Firebrands, the wind carries each one, and a Firebrand that lands on fuel can start a
+// Spot Fire. The kernels run at the end of each Tick of Lesson Mode. Every random value comes from the seeded
+// random function, so a run repeats.
+#pragma kernel BeginKernel
+#pragma kernel ClearClaimsKernel
+#pragma kernel UpdateKernel
+#pragma kernel ResolveKernel
+#pragma kernel LaunchKernel
+#pragma kernel ProbabilityKernel
+
+#include "FireCACommon.hlsl"
+#include "FireCARandom.hlsl"
+#include "Rothermel.hlsl"
+#include "Weather.hlsl"
+#include "Firebrands.hlsl"
+
+#define FIRECA_GROUP 16
+
+// The entries of the statistics buffer.
+#define STAT_LAUNCHED 0     // launches since the Scenario load, with the skipped ones. Also the ring position
+#define STAT_SKIPPED 1      // launches that found no free slot
+#define STAT_LANDED 2
+#define STAT_SPOT_FIRES 3
+#define STAT_IN_FLIGHT 4    // Firebrands in flight after the newest update
+#define STAT_EXPIRED 5      // Firebrands that burned out in the air
+#define STAT_LEFT 6         // Firebrands that left the Wind Grid
+#define STAT_SPOT_LOG 7     // entries of the Spot Fire log
+#define STAT_LAND_LOG 8     // entries of the landing log
+
+int _FireGridSize;          // Fire Grid cells per side
+float _FireCellSize;        // m
+int _BlockSize;             // Fire Grid cells per block
+int _FootprintSizeX;        // blocks on X
+int _FootprintSizeZ;        // blocks on Z
+int _WindGridSizeX;
+int _WindGridSizeY;
+int _WindGridSizeZ;
+float _WindCellSize;
+float _WindBottomY;
+
+uint _Seed;
+uint _Tick;
+float _Now;                 // the Sim Clock value at the end of the Tick, s
+float _DtWind;              // one Tick, s
+int _Capacity;              // slots of the Firebrand buffer
+int _SpotLogCapacity;
+int _LandLogCapacity;
+int _LogLandings;           // 1: the update writes each landing to the landing log
+int _ClaimCapacity;         // entries of the claim table
+
+// Launch.
+float _BrandRate;           // brandRate times the "Firebrand rate" slider, per cell per second
+float _BrandMinFlameM;
+float _LoftMin;
+float _LoftMax;
+float _LifeMinS;
+float _LifeMaxS;
+float4 _FuelBrandFactor[16];    // x: fuelBrandFactor of the fuel code of the index
+
+// Flight.
+float _FallSpeed;
+float _BrandTurbulenceGain;
+int _WindOn;                // 0: the Wind Solver is off, and the air moves with background(h)
+float _ProfileZ0;
+float _ProfileCapM;
+int _BrandSteps;            // firebrand steps per Tick
+float _DtBrand;             // s
+
+// Landing.
+float4 _WeatherA;
+float4 _WeatherB;
+float _M1Fallback;
+int _TreatmentOn;
+float _RetardantStrength;
+float _WaterStrength;
+
+StructuredBuffer<FuelConstants> _FuelTable;
+Texture2D<float> _Fuel;
+Texture2D<float> _Elevation;
+Texture2D<float> _Moisture1h;
+Texture2D<float> _Insolation;
+Texture2D<float2> _SurfaceWind;
+Texture2D<float4> _SpreadBRead;
+Texture2D<float> _ArrivalRead;
+Texture2D<float> _ActiveMaskRead;
+Texture2D<float4> _Treatment;
+Texture3D<float4> _VelocityRead;
+Texture3D<float4> _TurbulenceRead;  // w: turbulence speed, m/s
+// The Wind Nest (docs/decisions.md, decision D32). A cell size of 0 means that no Wind Nest is placed.
+Texture3D<float4> _NestVelocity;
+Texture3D<float4> _NestTurbulence;
+float4 _NestGrid;           // cells on X, Y, Z, and the cell size (m)
+float4 _NestOrigin;         // world position of the corner of cell (0, 0, 0), and the width of the blend zone (m)
+SamplerState fireca_linear_clamp_sampler;
+
+RWStructuredBuffer<Firebrand> _Brands;
+RWStructuredBuffer<uint> _Stats;
+RWStructuredBuffer<float4> _SpotLog;    // X, Z (m), the Sim Clock value (s), 0
+RWStructuredBuffer<float4> _LandLog;    // launch X, launch Z, landing X, landing Z (m)
+RWStructuredBuffer<uint> _Claims;       // the largest id of the Firebrands that ignite the cells of one hash value in the Tick
+RWTexture2D<float> _ArrivalOut;
+RWTexture2D<float> _ArrivalOutB;
+RWTexture2D<float> _ActiveMaskOut;
+
+// ---- start of the update of a Tick ----
+
+[numthreads(1, 1, 1)]
+void BeginKernel(uint3 id : SV_DispatchThreadID)
+{
+    _Stats[STAT_IN_FLIGHT] = 0u;
+}
+
+// The claim table gives one count and one log entry to a cell that two Firebrands ignite in one Tick, so the count
+// of Spot Fires is the same in each run (docs/decisions.md, decision D40).
+[numthreads(64, 1, 1)]
+void ClearClaimsKernel(uint3 id : SV_DispatchThreadID)
+{
+    if ((int)id.x < _ClaimCapacity)
+        _Claims[id.x] = 0u;
+}
+
+uint ClaimSlot(int2 c)
+{
+    return FireCA_HashU((uint)c.y * (uint)_FireGridSize + (uint)c.x) % (uint)_ClaimCapacity;
+}
+
+// ---- flight and landing ----
+
+float3 GridExtent() { return float3(_WindGridSizeX, _WindGridSizeY, _WindGridSizeZ) * _WindCellSize; }
+
+// The Wind Grid is staggered. See Wind.compute.
+float3 SampleVelocity(float3 p)
+{
+    precise float3 e = GridExtent();
+    precise float h = 0.5 * _WindCellSize;
+    return float3(
+        _VelocityRead.SampleLevel(fireca_linear_clamp_sampler, (p + float3(h, 0.0, 0.0)) / e, 0).x,
+        _VelocityRead.SampleLevel(fireca_linear_clamp_sampler, (p + float3(0.0, h, 0.0)) / e, 0).y,
+        _VelocityRead.SampleLevel(fireca_linear_clamp_sampler, (p + float3(0.0, 0.0, h)) / e, 0).z);
+}
+
+float NestWeight(float3 q)
+{
+    if (_NestGrid.w <= 0.0) return 0.0;
+    precise float3 e = _NestGrid.xyz * _NestGrid.w;
+    precise float3 inside = min(q, e - q);
+    if (q.y < 0.0) return 0.0;
+    return saturate(min(min(inside.x, inside.z), e.y - q.y) / max(_NestOrigin.w, 1.0));
+}
+
+float3 SampleNestVelocity(float3 q)
+{
+    precise float3 e = _NestGrid.xyz * _NestGrid.w;
+    precise float h = 0.5 * _NestGrid.w;
+    return float3(
+        _NestVelocity.SampleLevel(fireca_linear_clamp_sampler, (q + float3(h, 0.0, 0.0)) / e, 0).x,
+        _NestVelocity.SampleLevel(fireca_linear_clamp_sampler, (q + float3(0.0, h, 0.0)) / e, 0).y,
+        _NestVelocity.SampleLevel(fireca_linear_clamp_sampler, (q + float3(0.0, 0.0, h)) / e, 0).z);
+}
+
+// A unit vector with a uniform direction.
+float3 RandomUnit(uint tickStep, uint id)
+{
+    precise float z = 2.0 * FireCA_Random(_Seed, tickStep, id, 4u) - 1.0;
+    precise float phi = 6.28318530718 * FireCA_Random(_Seed, tickStep, id, 5u);
+    precise float r = sqrt(max(0.0, 1.0 - z * z));
+    return float3(r * cos(phi), z, r * sin(phi));
+}
+
+// The 1-h fuel moisture of a cell with the Treatment, as the behavior pass computes it.
+float TreatedMoisture(int2 c, FuelConstants k)
+{
+    precise float m1 = clamp(_Moisture1h[c], 0.01, 0.60);
+    if (_TreatmentOn != 0)
+    {
+        precise float4 treatment = _Treatment[c];
+        precise float cover = saturate(_RetardantStrength * treatment.b + _WaterStrength * treatment.a);
+        if (cover > 0.0)
+            m1 = cover >= 1.0 ? k.mxDead : lerp(m1, k.mxDead, cover);
+    }
+    return m1;
+}
+
+// The landing of a Firebrand in a cell: a Spot Fire with the probability of ignition. Returns true when the
+// Firebrand ignites the cell.
+bool Land(Firebrand b, int2 c, uint id)
+{
+    uint slot;
+    InterlockedAdd(_Stats[STAT_LANDED], 1u, slot);
+    if (_LogLandings != 0)
+    {
+        InterlockedAdd(_Stats[STAT_LAND_LOG], 1u, slot);
+        if ((int)slot < _LandLogCapacity)
+            _LandLog[slot] = float4(b.launch, b.position.xz);
+    }
+    uint fuelCode = FireCA_LoadFuelCode(_Fuel, c);
+    if (!FireCA_IsBurnable(fuelCode))
+        return false;
+    // A cell that another Firebrand ignites in this Tick holds the value _Now and passes the check, so the result
+    // does not depend on the order of the threads.
+    precise float arrival = _ArrivalOut[c];
+    if (arrival < 1.0e29 && arrival != _Now)
+        return false;
+    if (_TreatmentOn != 0)
+    {
+        float4 treatment = _Treatment[c];
+        if (treatment.r > 0.001 && treatment.g < 0.5)
+            return false;
+    }
+    FuelConstants k = _FuelTable[fuelCode];
+    precise float airTempC = FireCA_CellAirTempC(_WeatherA, _WeatherB, _Elevation[c]);
+    precise float fuelTempC = FireCA_FuelTempC(airTempC, _Insolation[c]);
+    precise float p = FireCA_IgnitionProbability(fuelTempC, TreatedMoisture(c, k));
+    if (FireCA_Random(_Seed, _Tick, id, 3u) >= p)
+        return false;
+
+    _ArrivalOut[c] = _Now;
+    _ArrivalOutB[c] = _Now;
+    // The block of the cell and the 8 blocks around it are active for the next Fire step.
+    int2 block = c / _BlockSize;
+    for (int j = -1; j <= 1; j++)
+    {
+        for (int i = -1; i <= 1; i++)
+        {
+            int2 n = block + int2(i, j);
+            if (n.x >= 0 && n.y >= 0 && n.x < _FootprintSizeX && n.y < _FootprintSizeZ)
+                _ActiveMaskOut[n] = 1.0;
+        }
+    }
+    InterlockedMax(_Claims[ClaimSlot(c)], id);
+    return true;
+}
+
+[numthreads(64, 1, 1)]
+void UpdateKernel(uint3 id : SV_DispatchThreadID)
+{
+    if ((int)id.x >= _Capacity)
+        return;
+    Firebrand b = _Brands[id.x];
+    if (b.life <= 0.0)
+        return;
+
+    precise float3 extent = GridExtent();
+    precise float fireExtent = _FireGridSize * _FireCellSize;
+    uint slot;
+    for (int s = 0; s < _BrandSteps; s++)
+    {
+        precise float3 local = b.position - float3(0.0, _WindBottomY, 0.0);
+        int2 cell = int2(floor(b.position.xz / _FireCellSize));
+        cell = clamp(cell, 0, _FireGridSize - 1);
+        precise float3 air;
+        precise float3 gust = float3(0.0, 0.0, 0.0);
+        if (_WindOn != 0)
+        {
+            air = SampleVelocity(local);
+            precise float speed = _TurbulenceRead.SampleLevel(fireca_linear_clamp_sampler, local / extent, 0).w;
+            precise float3 nestLocal = b.position - _NestOrigin.xyz;
+            precise float nestWeight = NestWeight(nestLocal);
+            if (nestWeight > 0.0)
+            {
+                air = lerp(air, SampleNestVelocity(nestLocal), nestWeight);
+                speed = lerp(speed, _NestTurbulence.SampleLevel(fireca_linear_clamp_sampler, nestLocal / (_NestGrid.xyz * _NestGrid.w), 0).w, nestWeight);
+            }
+            gust = _BrandTurbulenceGain * speed * RandomUnit(_Tick * 8u + (uint)s, b.id);
+        }
+        else
+        {
+            // background(h) of docs/03-weather-wind.md, with the Surface Wind as the wind at 6.1 m.
+            precise float2 bg = _SurfaceWind.SampleLevel(fireca_linear_clamp_sampler, b.position.xz / fireExtent, 0);
+            precise float h = clamp(b.position.y - _Elevation[cell], 0.0, _ProfileCapM);
+            precise float profile = log((h + _ProfileZ0) / _ProfileZ0) / log((6.1 + _ProfileZ0) / _ProfileZ0);
+            air = float3(bg.x * profile, 0.0, bg.y * profile);
+        }
+        precise float fall = _FallSpeed * (1.0 - 0.7 * b.age / b.life);
+        b.velocity = air + gust - float3(0.0, fall, 0.0);
+        b.position += b.velocity * _DtBrand;
+        b.age += _DtBrand;
+
+        // The Firebrand leaves the Wind Grid.
+        local = b.position - float3(0.0, _WindBottomY, 0.0);
+        if (local.x < 0.0 || local.z < 0.0 || local.x >= extent.x || local.z >= extent.z || local.y >= extent.y)
+        {
+            InterlockedAdd(_Stats[STAT_LEFT], 1u, slot);
+            b.life = 0.0;
+            break;
+        }
+        // The Firebrand lands.
+        cell = clamp(int2(floor(b.position.xz / _FireCellSize)), 0, _FireGridSize - 1);
+        if (b.position.y <= _Elevation[cell])
+        {
+            // A Firebrand that ignites its cell stays in the slot with a life of -1 until the resolve kernel.
+            b.life = Land(b, cell, b.id) ? -1.0 : 0.0;
+            break;
+        }
+        // The Firebrand burns out in the air.
+        if (b.age >= b.life)
+        {
+            InterlockedAdd(_Stats[STAT_EXPIRED], 1u, slot);
+            b.life = 0.0;
+            break;
+        }
+    }
+    if (b.life > 0.0)
+        InterlockedAdd(_Stats[STAT_IN_FLIGHT], 1u, slot);
+    _Brands[id.x] = b;
+}
+
+// Counts and logs each new Spot Fire once. The kernel runs after the update kernel.
+[numthreads(64, 1, 1)]
+void ResolveKernel(uint3 id : SV_DispatchThreadID)
+{
+    if ((int)id.x >= _Capacity)
+        return;
+    Firebrand b = _Brands[id.x];
+    if (b.life >= 0.0)
+        return;
+    int2 c = clamp(int2(floor(b.position.xz / _FireCellSize)), 0, _FireGridSize - 1);
+    if (_Claims[ClaimSlot(c)] == b.id)
+    {
+        uint slot;
+        InterlockedAdd(_Stats[STAT_SPOT_FIRES], 1u, slot);
+        InterlockedAdd(_Stats[STAT_SPOT_LOG], 1u, slot);
+        if ((int)slot < _SpotLogCapacity)
+            _SpotLog[slot] = float4((float2(c) + 0.5) * _FireCellSize, _Now, 0.0);
+    }
+    b.life = 0.0;
+    _Brands[id.x] = b;
+}
+
+// ---- launch ----
+
+[numthreads(FIRECA_GROUP, FIRECA_GROUP, 1)]
+void LaunchKernel(uint3 id : SV_DispatchThreadID, uint3 groupId : SV_GroupID)
+{
+    if (_ActiveMaskRead[groupId.xy] < 0.5)
+        return;
+    int2 c = int2(id.xy);
+    precise float arrival = _ArrivalRead[c];
+    if (arrival > _Now)
+        return;
+    precise float4 spreadB = _SpreadBRead[c];
+    // A flaming cell with a head flame length of at least brandMinFlameM.
+    if (_Now - arrival >= spreadB.y || spreadB.z < _BrandMinFlameM)
+        return;
+    uint fuelCode = FireCA_LoadFuelCode(_Fuel, c);
+    if (!FireCA_IsBurnable(fuelCode))
+        return;
+    uint cellIndex = (uint)c.y * (uint)_FireGridSize + (uint)c.x;
+    precise float p = _BrandRate * _FuelBrandFactor[fuelCode].x * clamp(spreadB.z / 3.0, 0.0, 3.0) * _DtWind;
+    if (FireCA_Random(_Seed, _Tick, cellIndex, 0u) >= p)
+        return;
+
+    // The launches use the slots in a ring. A slot that still holds a Firebrand means that the buffer is full.
+    uint launched;
+    InterlockedAdd(_Stats[STAT_LAUNCHED], 1u, launched);
+    uint slot = launched % (uint)_Capacity;
+    if (_Brands[slot].life > 0.0)
+    {
+        InterlockedAdd(_Stats[STAT_SKIPPED], 1u, launched);
+        return;
+    }
+    Firebrand b;
+    precise float height = spreadB.z * lerp(_LoftMin, _LoftMax, FireCA_Random(_Seed, _Tick, cellIndex, 1u));
+    precise float2 center = (float2(c) + 0.5) * _FireCellSize;
+    b.position = float3(center.x, _Elevation[c] + height, center.y);
+    b.age = 0.0;
+    b.velocity = float3(0.0, 0.0, 0.0);
+    b.life = lerp(_LifeMinS, _LifeMaxS, FireCA_Random(_Seed, _Tick, cellIndex, 2u));
+    b.launch = center;
+    b.id = FireCA_HashOf(_Seed, _Tick, cellIndex, 7u);
+    b.pad = 0.0;
+    _Brands[slot] = b;
+    InterlockedAdd(_Stats[STAT_IN_FLIGHT], 1u, launched);
+}
+
+// ---- the probability of ignition for a list of inputs (the test of M14 criterion 5) ----
+
+int _ProbabilityCount;
+StructuredBuffer<float4> _ProbabilityIn;    // x: air temperature (deg C), y: insolation (W/m2), z: 1-h moisture (fraction)
+RWStructuredBuffer<float> _ProbabilityOut;
+
+[numthreads(64, 1, 1)]
+void ProbabilityKernel(uint3 id : SV_DispatchThreadID)
+{
+    if ((int)id.x >= _ProbabilityCount)
+        return;
+    float4 v = _ProbabilityIn[id.x];
+    _ProbabilityOut[id.x] = FireCA_IgnitionProbability(FireCA_FuelTempC(v.x, v.y), v.z);
+}

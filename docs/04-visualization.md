@@ -117,8 +117,47 @@ The slice plane is a vertical quad that cuts the Wind Grid and shows one field i
 
 1. Provide an orbit mode and a fly mode.
 2. Provide four preset views: Overview, Canyon Mouth, Chute, and Top Down.
-3. Keep the camera above the terrain surface.
+3. Keep the camera above the terrain surface. The F key switches between the orbit mode and the fly mode. The Tab key exchanges the Main View and the Inset (decision D36).
 4. Provide an orbit tool. The orbit tool turns the camera around the look-at point of the camera, from the position that the camera has when the tool starts. One orbit takes a set time of the Sim Clock, with a default of 6 hours (decision D35).
+
+## Map View
+
+The Map View is the top-down map of the Scenario. `06-instruction-tools.md` holds the requirements, and decision D36 in `decisions.md` holds the design of milestone M10.
+
+1. The Map Shader (`MapView.shader`) draws the base, the hillshade, the Map Overlay, the contour lines, the burned area, the flaming cells, the fire perimeter, and the arrows of the Surface Wind in one pass.
+2. The UI draws the Annotations, the north arrow, the scale bar, the coordinate readout, and the footprint of the 3D camera over the result.
+3. At startup, the 3D view is the Main View and the Map View is in the Inset. The Inset is a square at the bottom right with a side of 28 percent of the screen height.
+4. While the Map View is the Main View, the 3D camera draws into the rectangle of the Inset, at the resolution of the Inset.
+5. While the Map View is the Main View, the Tool Bar shows the six measurement tools and the prediction tool. A tool shows one line of help text at the bottom center of the screen, and the Escape key stops the tool.
+6. The 3D view draws each visible Measurement as a line on the terrain.
+
+## Probe Panel and Graph Panel
+
+`06-instruction-tools.md` holds the requirements of the Probe, and decision D37 in `decisions.md` holds the design of milestone M11.
+
+1. While the Probe tool is on, a click on the terrain places the next free Probe, in the order A, B, C, D. With four Probes, a click moves the selected Probe. Both views draw each Probe as a pin with its letter and its color.
+2. The Probe Panel sits at the left edge of the screen, under the Tool Bar, while at least one Probe exists. The Probe Panel shows the selected Probe in seven groups: Place, Fuel, Moisture, Weather, Wind, Fire behavior, and State. The Probe Panel updates four times per second.
+3. The Fire behavior group has a spread budget bar and a compass with three arrows: the wind in blue, the upslope direction in white, and the head direction in orange.
+4. The Graph Panel sits at the bottom of the screen, between the Probe Panel and the Inset. The Graph Panel is closed at startup, and the "Graphs" button of the Probe Panel opens it. The Graph Panel has three strip charts with one time axis, a span list (1 h, 6 h, 24 h), and the "Export CSV" button.
+
+## Resource Panel
+
+`07-suppression-spotting.md` holds the requirements of the Resources, and decision D39 in `decisions.md` holds the design of milestone M13.
+
+1. The Resource Panel sits at the right edge of the screen, under the Stats HUD. The Resource Panel has one row per Resource with an icon, a name, a state, and the queue of Orders. A click on a row selects the Resource.
+2. Each Order in the queue has a cancel button. A Build Fireline Order shows the built length over the total length.
+3. While the Map View is the Main View, the Tool Bar shows the five Order tools: Place, Move, Build Fireline, Burn out, and Drop. An Order tool works for the selected Resource and shows its estimate in the help text.
+4. The Map View draws each Resource as an icon, each Order as a dashed line, and each Fireline as a solid line in brown `#A0703C`. A dozer line is wider than a hand line. Retardant is red `#D8453A`, and water is blue `#3F8FD8`.
+5. The 3D view draws each Fireline as a strip of bare soil, retardant and water as a tint of the terrain, each ground Resource as a pin with a label, and each Drop as a streak for a short time.
+6. The plan Score Card opens when the Sim Clock reaches the end time of the Baseline Run.
+
+## Firebrands
+
+`07-suppression-spotting.md` holds the requirements of the Firebrands, and decision D40 in `decisions.md` holds the design of milestone M14.
+
+1. The 3D view draws each Firebrand as a bright streak along its velocity (`Firebrands.shader`). A new Firebrand is yellow, and the streak turns red and fades with age.
+2. The Map View draws a ring in the Alert color at each new Spot Fire for 5 minutes of the Sim Clock.
+3. The Map View draws a breached Fireline cell in the Alert color.
 
 ## Control Panel
 
@@ -133,6 +172,12 @@ The Tool Bar holds the items below.
 | Time scale group | A play and pause toggle for the Sim Clock, and two buttons that step the time scale through 1, 2, 5, 10, 30, 60, 120, 300, 600, and 1000 |
 | Orbit toggle | Turns the orbit tool of the camera on and off |
 | Clock | The day and the solar time of the Sim Clock |
+| Probe toggle | Turns the Probe tool on and off. The tool works in both views. |
+| Swap button | Exchanges the Main View and the Inset |
+| Inset toggle | Hides and shows the Inset |
+| Measurement group | Distance, Path, Rectangle, Polygon, Freehand, and Fire size. On show while the Map View is the Main View. |
+| Predict toggle | Turns the prediction tool on and off. On show while the Map View is the Main View. |
+| Order group | Place, Move, Build Fireline, Burn out, and Drop. On show while the Map View is the Main View. |
 
 The Control Panel is a panel under the Tool Bar. The Control Panel is closed at startup. The Control Panel has three tabs.
 
@@ -142,15 +187,21 @@ The Control Panel is a panel under the Tool Bar. The Control Panel is closed at 
 | Tools | Ignition | Ignite tool switch, Clear Fire |
 | Tools | Time | Sim Clock readout as day and solar time, Play, Pause, time scale slider (1 to 1000, logarithmic) |
 | Tools | Camera | Orbit tool switch, time for one orbit (0.25 h to 24 h of the Sim Clock), camera presets, camera mode |
+| Tools | Lesson | Lesson Mode switch, seed, "Save Action Log", "Replay Action Log" |
+| Tools | Snapshots | "Take Snapshot", the list of Snapshots with "Restore" and "Delete", the time of the Baseline Run, "Run Baseline", and the list of Ghost Runs with a visibility switch each |
 | Tools | Slice tool | Slice plane switch, field list, cut list, position |
+| Tools | Annotations | List of the newest 8 Annotations with a visibility switch each, "Delete all Measurements", "Score Card" |
 | Weather, Wind, Fire | Weather | "Use Scenario weather" switch, background wind speed, background wind direction, `tempMaxC`, `tempMinC`, `rhMinPct` |
 | Weather, Wind, Fire | Wind Solver | Advection sharpness, vorticity confinement |
 | Weather, Wind, Fire | Wind Nest | Wind Nest switch, cell size, "Move the Wind Nest to the view" |
 | Weather, Wind, Fire | Fire | `couplingGain` slider (0 to 2), live fuel moisture |
+| Weather, Wind, Fire | Firebrands | Firebrands switch, "Firebrand rate" slider (0 to 4) |
 | Display | Overlay | Overlay list, Overlay opacity, fuel color smoothing, Ground Image opacity |
 | Display | Vegetation | Vegetation switch, density, draw distance, effects switch, shadow switch |
 | Display | Smoke | Smoke switch, density, darkness, billows, turbulence |
 | Display | Wind Particles | Wind Particles switch, count, size |
+| Display | Units and scale | Unit System switch (SI or US fire units), Presentation scale (1.0 to 2.0) |
+| Display | Map | Map Overlay list, Map Overlay opacity, and a switch each for the contour lines, the Ghost Run, the Surface Wind arrows, and the map furniture |
 
 The UI does not use the default theme of Unity. The style sheet `Assets/FireCA/UI/FireCA.uss` and the custom controls in `Runtime/UI/UiControls.cs` draw every control. The typeface is B612.
 
@@ -161,7 +212,7 @@ The UI does not use the default theme of Unity. The style sheet `Assets/FireCA/U
 
 ## Stats HUD
 
-The Stats HUD is a compact panel in the top right corner. The Stats HUD updates four times per second. The Stats HUD has two tabs: Conditions and Performance. The Conditions tab is on show at startup.
+The Stats HUD is a compact panel in the top right corner. The Stats HUD updates four times per second. Each readout follows the Unit System. The Stats HUD has two tabs: Conditions and Performance. The Conditions tab is on show at startup.
 
 The Conditions tab has the readouts below.
 
@@ -179,6 +230,8 @@ The Conditions tab has the readouts below.
 | Area burning | Hectares, from a GPU count of flaming cells |
 | Area burnt | Hectares, from a GPU count of ignited cells |
 | Burning Plants in view | Count of burning Plants that the Vegetation draws |
+| Firebrands in flight | Count after the newest firebrand update, and the count of skipped Firebrands when the Firebrand buffer was full |
+| Spot Fires | Count since the Scenario load |
 
 The Performance tab has the readouts below.
 
@@ -195,5 +248,7 @@ The Performance tab has the readouts below.
 | Time scale | Requested value and achieved value |
 | Frame | Frames per second and milliseconds |
 | Texture memory | Megabytes, from the texture registry |
+| Lesson Mode | The Tick number and the count of step warnings, or "off" |
+| Snapshots | The memory of each Snapshot, the count of Ghost Runs, and the total, in megabytes |
 
 The cell updates readout is the headline number for the KXR team. The value counts each Fire Grid cell once per Fire step and each Wind Grid cell once per pressure iteration.

@@ -255,6 +255,18 @@ namespace FireCA
             if (Nest != null && Nest.Active) Nest.StepAfterParent();
         }
 
+        /// <summary>
+        /// Takes the CPU state of a Snapshot. The caller has restored Velocity, Smoke, Pressure, and Surface Wind.
+        /// The call writes the Turbulence texture again from the restored Velocity.
+        /// </summary>
+        public void RestoreState(double windTime, long stepCount)
+        {
+            WindTime = windTime;
+            StepCount = stepCount;
+            SpinUpDone = SpinUpSteps;
+            WriteTurbulence();
+        }
+
         /// <summary>Sets the wind time. The Step Scheduler calls this when the Sim Clock restarts.</summary>
         public void SetWindTime(double seconds) => WindTime = seconds;
 

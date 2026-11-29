@@ -39,6 +39,7 @@ Texture2D<float4> _FireCA_SurfaceWind;
 Texture2D<float4> _FireCA_ColorMap;
 Texture2D<float4> _FireCA_FuelPalette;
 Texture2D<float4> _FireCA_GroundImage;
+Texture2D<float4> _FireCA_Treatment;    // R: Fireline type, G: breach mark, B: retardant ratio, A: water ratio
 SamplerState fireca_linear_clamp_sampler;
 SamplerState fireca_trilinear_clamp_sampler;
 
@@ -80,6 +81,124 @@ float FireCA_ArrivalBand(int2 cell, int cells)
     if (arrival > 1.0e29 || arrival > _FireCA_FireParams.x)
         return -1.0;
     return floor(arrival / FIRECA_ARRIVAL_BAND_S);
+}
+
+// The Overlay layer of the terrain shader and of the Map Shader. The function blends the color of one Overlay over a
+// base color. scarWeight is the share of the burn scar that stays on show: the Arrival time Overlay replaces the scar.
+// arrowSpacingM is the spacing of the arrows of the Surface wind Overlay, m. The value 0 draws no arrows.
+void FireCA_ApplyOverlay(int overlay, float opacity, float2 worldXZ, int2 cell, int cells, float2 uv, uint fuel, float4 spreadB,
+    float arrowSpacingM, inout float3 color, out float scarWeight)
+{
+    scarWeight = 1.0;
+    if (overlay == FIRECA_OVERLAY_NONE)
+        return;
+    {
+        float3 overlayColor = color;
+        float overlayWeight = opacity;
+        if (overlay == FIRECA_OVERLAY_FUEL_MODEL)
+        {
+            overlayColor = _FireCA_FuelPalette.Load(int3(fuel, 1, 0)).rgb;
+        }
+        else if (overlay == FIRECA_OVERLAY_SLOPE)
+        {
+            float2 gradient = _FireCA_Slope.SampleLevel(fireca_linear_clamp_sampler, uv, 0).xy;
+            overlayColor = FireCA_ColorMap(length(gradient) * 100.0 / 120.0);
+        }
+        else if (overlay == FIRECA_OVERLAY_FUEL_MOISTURE)
+        {
+            // 0 to 25 percent.
+            overlayColor = FireCA_ColorMap(_FireCA_Moisture1h.Load(int3(cell, 0)) * 100.0 / 25.0);
+        }
+        else if (overlay == FIRECA_OVERLAY_SURFACE_WIND)
+        {
+            // 0 to 20 m/s, with direction arrows on a 128 m spacing.
+            float2 wind = _FireCA_SurfaceWind.SampleLevel(fireca_linear_clamp_sampler, uv, 0).xy;
+            overlayColor = FireCA_ColorMap(length(wind) / 20.0);
+            float spacing = max(arrowSpacingM, 1.0);
+            float2 grid = worldXZ / spacing;
+            float2 local = frac(grid) - 0.5;
+            float2 centerUv = (floor(grid) + 0.5) * spacing * _FireCA_GridParams.z;
+            float2 centerWind = _FireCA_SurfaceWind.SampleLevel(fireca_linear_clamp_sampler, centerUv, 0).xy;
+            float centerSpeed = length(centerWind);
+            if (centerSpeed > 0.05 && arrowSpacingM > 0.0)
+            {
+                // The arrow points where the wind goes.
+                float2 d = centerWind / centerSpeed;
+                float alongArrow = dot(local, d);
+                float acrossArrow = abs(local.x * d.y - local.y * d.x);
+                bool shaft = alongArrow > -0.36 && alongArrow < 0.16 && acrossArrow < 0.035;
+                bool head = alongArrow >= 0.16 && alongArrow < 0.40 && acrossArrow < (0.40 - alongArrow) * 0.55;
+                if (shaft || head)
+                {
+                    overlayColor = float3(0.95, 0.95, 0.95);
+                    overlayWeight = 1.0;
+                }
+            }
+        }
+        else if (overlay == FIRECA_OVERLAY_INSOLATION)
+        {
+            // 0 to 1100 W/m2.
+            overlayColor = FireCA_ColorMap(_FireCA_Insolation.Load(int3(cell, 0)) / 1100.0);
+        }
+        else if (overlay == FIRECA_OVERLAY_AIR_TEMPERATURE)
+        {
+            // tempMinC - 10 to tempMaxC + 5. The value comes from the functions that the Weather Model calls.
+            float elevation = _FireCA_Elevation.SampleLevel(fireca_linear_clamp_sampler, uv, 0);
+            float airTempC = FireCA_CellAirTempC(_FireCA_WeatherA, _FireCA_WeatherB, elevation);
+            float low = _FireCA_WeatherA.w - 10.0, high = _FireCA_WeatherA.z + 5.0;
+            overlayColor = FireCA_ColorMap((airTempC - low) / max(high - low, 1.0e-3));
+        }
+        else if (overlay == FIRECA_OVERLAY_RELATIVE_HUMIDITY)
+        {
+            // 0 to 100 percent.
+            float elevation = _FireCA_Elevation.SampleLevel(fireca_linear_clamp_sampler, uv, 0);
+            overlayColor = FireCA_ColorMap(FireCA_CellRelativeHumidityPct(_FireCA_WeatherA, _FireCA_WeatherB, elevation) / 100.0);
+        }
+        else if (overlay == FIRECA_OVERLAY_RATE_OF_SPREAD)
+        {
+            // 0.001 to 5 m/s, logarithmic. A cell that cannot spread keeps the fuel color.
+            float rate = _FireCA_SpreadA.Load(int3(cell, 0)).x;
+            if (rate > 0.0)
+                overlayColor = FireCA_ColorMap((log10(max(rate, 1.0e-6)) + 3.0) / (log10(5.0) + 3.0));
+            else
+                overlayWeight = 0.0;
+        }
+        else if (overlay == FIRECA_OVERLAY_FLAME_LENGTH)
+        {
+            if (FireCA_IsBurnable(fuel))
+                overlayColor = FireCA_ColorMap(spreadB.z / 20.0);
+            else
+                overlayWeight = 0.0;
+        }
+        else if (overlay == FIRECA_OVERLAY_ARRIVAL_TIME)
+        {
+            // Bands of 10 simulated minutes, with a contour line at each band edge.
+            // The Overlay replaces the burn scar of an ignited cell (docs/decisions.md, decision D11).
+            float band = FireCA_ArrivalBand(cell, cells);
+            if (band >= 0.0)
+            {
+                overlayColor = FireCA_ColorMap(fmod(band, FIRECA_ARRIVAL_BANDS) / (FIRECA_ARRIVAL_BANDS - 1.0));
+                // The contour line is 3 cells wide, so the line stays visible from the Top Down preset.
+                bool edge = false;
+                for (int reach = 1; reach <= 3; reach++)
+                {
+                    edge = edge
+                        || FireCA_ArrivalBand(cell + int2(reach, 0), cells) > band
+                        || FireCA_ArrivalBand(cell + int2(-reach, 0), cells) > band
+                        || FireCA_ArrivalBand(cell + int2(0, reach), cells) > band
+                        || FireCA_ArrivalBand(cell + int2(0, -reach), cells) > band;
+                }
+                if (edge)
+                    overlayColor *= 0.15;
+                scarWeight = 1.0 - opacity;
+            }
+            else
+            {
+                overlayWeight = 0.0;
+            }
+        }
+        color = lerp(color, overlayColor, overlayWeight);
+    }
 }
 
 void FireCATerrain_float(float3 PositionWS, out float3 BaseColor, out float3 NormalWS, out float3 Emission, out float Smoothness)
@@ -158,114 +277,18 @@ void FireCATerrain_float(float3 PositionWS, out float3 BaseColor, out float3 Nor
     // Layer 2: Overlay.
     int overlay = (int)round(_FireCA_OverlayParams.x);
     float opacity = saturate(_FireCA_OverlayParams.y);
-    float scarWeight = 1.0;
-    if (overlay != FIRECA_OVERLAY_NONE)
+    float scarWeight;
+    FireCA_ApplyOverlay(overlay, opacity, PositionWS.xz, cell, cells, uv, fuel, spreadB, 128.0, color, scarWeight);
+
+    // The Treatment (docs/07-suppression-spotting.md): a Fireline is a strip of bare soil, retardant is red, and
+    // water darkens the ground.
+    float4 treatment = _FireCA_Treatment.Load(int3(cell, 0));
+    if (dot(treatment, float4(1.0, 1.0, 1.0, 1.0)) > 0.0)
     {
-        float3 overlayColor = color;
-        float overlayWeight = opacity;
-        if (overlay == FIRECA_OVERLAY_FUEL_MODEL)
-        {
-            overlayColor = _FireCA_FuelPalette.Load(int3(fuel, 1, 0)).rgb;
-        }
-        else if (overlay == FIRECA_OVERLAY_SLOPE)
-        {
-            float2 gradient = _FireCA_Slope.SampleLevel(fireca_linear_clamp_sampler, uv, 0).xy;
-            overlayColor = FireCA_ColorMap(length(gradient) * 100.0 / 120.0);
-        }
-        else if (overlay == FIRECA_OVERLAY_FUEL_MOISTURE)
-        {
-            // 0 to 25 percent.
-            overlayColor = FireCA_ColorMap(_FireCA_Moisture1h.Load(int3(cell, 0)) * 100.0 / 25.0);
-        }
-        else if (overlay == FIRECA_OVERLAY_SURFACE_WIND)
-        {
-            // 0 to 20 m/s, with direction arrows on a 128 m spacing.
-            float2 wind = _FireCA_SurfaceWind.SampleLevel(fireca_linear_clamp_sampler, uv, 0).xy;
-            overlayColor = FireCA_ColorMap(length(wind) / 20.0);
-            const float spacing = 128.0;
-            float2 grid = PositionWS.xz / spacing;
-            float2 local = frac(grid) - 0.5;
-            float2 centerUv = (floor(grid) + 0.5) * spacing * _FireCA_GridParams.z;
-            float2 centerWind = _FireCA_SurfaceWind.SampleLevel(fireca_linear_clamp_sampler, centerUv, 0).xy;
-            float centerSpeed = length(centerWind);
-            if (centerSpeed > 0.05)
-            {
-                // The arrow points where the wind goes.
-                float2 d = centerWind / centerSpeed;
-                float alongArrow = dot(local, d);
-                float acrossArrow = abs(local.x * d.y - local.y * d.x);
-                bool shaft = alongArrow > -0.36 && alongArrow < 0.16 && acrossArrow < 0.035;
-                bool head = alongArrow >= 0.16 && alongArrow < 0.40 && acrossArrow < (0.40 - alongArrow) * 0.55;
-                if (shaft || head)
-                {
-                    overlayColor = float3(0.95, 0.95, 0.95);
-                    overlayWeight = 1.0;
-                }
-            }
-        }
-        else if (overlay == FIRECA_OVERLAY_INSOLATION)
-        {
-            // 0 to 1100 W/m2.
-            overlayColor = FireCA_ColorMap(_FireCA_Insolation.Load(int3(cell, 0)) / 1100.0);
-        }
-        else if (overlay == FIRECA_OVERLAY_AIR_TEMPERATURE)
-        {
-            // tempMinC - 10 to tempMaxC + 5. The value comes from the functions that the Weather Model calls.
-            float elevation = _FireCA_Elevation.SampleLevel(fireca_linear_clamp_sampler, uv, 0);
-            float airTempC = FireCA_CellAirTempC(_FireCA_WeatherA, _FireCA_WeatherB, elevation);
-            float low = _FireCA_WeatherA.w - 10.0, high = _FireCA_WeatherA.z + 5.0;
-            overlayColor = FireCA_ColorMap((airTempC - low) / max(high - low, 1.0e-3));
-        }
-        else if (overlay == FIRECA_OVERLAY_RELATIVE_HUMIDITY)
-        {
-            // 0 to 100 percent.
-            float elevation = _FireCA_Elevation.SampleLevel(fireca_linear_clamp_sampler, uv, 0);
-            overlayColor = FireCA_ColorMap(FireCA_CellRelativeHumidityPct(_FireCA_WeatherA, _FireCA_WeatherB, elevation) / 100.0);
-        }
-        else if (overlay == FIRECA_OVERLAY_RATE_OF_SPREAD)
-        {
-            // 0.001 to 5 m/s, logarithmic. A cell that cannot spread keeps the fuel color.
-            float rate = _FireCA_SpreadA.Load(int3(cell, 0)).x;
-            if (rate > 0.0)
-                overlayColor = FireCA_ColorMap((log10(max(rate, 1.0e-6)) + 3.0) / (log10(5.0) + 3.0));
-            else
-                overlayWeight = 0.0;
-        }
-        else if (overlay == FIRECA_OVERLAY_FLAME_LENGTH)
-        {
-            if (FireCA_IsBurnable(fuel))
-                overlayColor = FireCA_ColorMap(spreadB.z / 20.0);
-            else
-                overlayWeight = 0.0;
-        }
-        else if (overlay == FIRECA_OVERLAY_ARRIVAL_TIME)
-        {
-            // Bands of 10 simulated minutes, with a contour line at each band edge.
-            // The Overlay replaces the burn scar of an ignited cell (docs/decisions.md, decision D11).
-            float band = FireCA_ArrivalBand(cell, cells);
-            if (band >= 0.0)
-            {
-                overlayColor = FireCA_ColorMap(fmod(band, FIRECA_ARRIVAL_BANDS) / (FIRECA_ARRIVAL_BANDS - 1.0));
-                // The contour line is 3 cells wide, so the line stays visible from the Top Down preset.
-                bool edge = false;
-                for (int reach = 1; reach <= 3; reach++)
-                {
-                    edge = edge
-                        || FireCA_ArrivalBand(cell + int2(reach, 0), cells) > band
-                        || FireCA_ArrivalBand(cell + int2(-reach, 0), cells) > band
-                        || FireCA_ArrivalBand(cell + int2(0, reach), cells) > band
-                        || FireCA_ArrivalBand(cell + int2(0, -reach), cells) > band;
-                }
-                if (edge)
-                    overlayColor *= 0.15;
-                scarWeight = 1.0 - opacity;
-            }
-            else
-            {
-                overlayWeight = 0.0;
-            }
-        }
-        color = lerp(color, overlayColor, overlayWeight);
+        color = lerp(color, float3(0.62, 0.07, 0.05), 0.6 * saturate(treatment.b));
+        color = lerp(color, color * float3(0.45, 0.60, 0.90), 0.6 * saturate(treatment.a));
+        if (treatment.r > 0.001)
+            color = float3(0.30, 0.22, 0.15) * (0.85 + 0.3 * FireCA_Hash(float2(cell)));
     }
 
     // Layer 3: burn scar. Char black after ignition, then ash gray after sourceHoldS.

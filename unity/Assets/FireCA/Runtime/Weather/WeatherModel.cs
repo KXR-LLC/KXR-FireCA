@@ -111,6 +111,49 @@ namespace FireCA
             Enabled = enabled;
         }
 
+        /// <summary>The CPU state of the Weather Model that a Snapshot holds. The Moisture 1h, Insolation, and Surface Heating textures hold the rest.</summary>
+        public struct State
+        {
+            public double LastUpdate, LastInsolation;
+            public bool Dirty;
+            public float? WindSpeedOverride, WindFromOverride, TempMaxOverride, TempMinOverride, RhMinOverride;
+            public float M1, M10, M100, MLive, WindSpeedMps, WindFromDeg, ReferenceTempC, ReferenceRhPct;
+            public Vector2 BackgroundWind;
+            public Vector3 SunDirection;
+        }
+
+        public State CaptureState() => new State
+        {
+            LastUpdate = _lastUpdate, LastInsolation = _lastInsolation, Dirty = _dirty,
+            WindSpeedOverride = _windSpeedOverride, WindFromOverride = _windFromOverride, TempMaxOverride = _tempMaxOverride,
+            TempMinOverride = _tempMinOverride, RhMinOverride = _rhMinOverride,
+            M1 = M1, M10 = M10, M100 = M100, MLive = MLive, WindSpeedMps = WindSpeedMps, WindFromDeg = WindFromDeg,
+            ReferenceTempC = ReferenceTempC, ReferenceRhPct = ReferenceRhPct, BackgroundWind = BackgroundWind, SunDirection = SunDirection,
+        };
+
+        public void RestoreState(in State s)
+        {
+            _lastUpdate = s.LastUpdate;
+            _lastInsolation = s.LastInsolation;
+            _dirty = s.Dirty;
+            _windSpeedOverride = s.WindSpeedOverride;
+            _windFromOverride = s.WindFromOverride;
+            _tempMaxOverride = s.TempMaxOverride;
+            _tempMinOverride = s.TempMinOverride;
+            _rhMinOverride = s.RhMinOverride;
+            M1 = s.M1; M10 = s.M10; M100 = s.M100; MLive = s.MLive;
+            WindSpeedMps = s.WindSpeedMps;
+            WindFromDeg = s.WindFromDeg;
+            ReferenceTempC = s.ReferenceTempC;
+            ReferenceRhPct = s.ReferenceRhPct;
+            BackgroundWind = s.BackgroundWind;
+            SunDirection = s.SunDirection;
+            UpdateSunLight();
+        }
+
+        /// <summary>True when a manual weather value changed after the last update.</summary>
+        public bool Dirty => _dirty;
+
         // ---- manual weather ----
 
         /// <summary>True while no manual weather value overrides the Scenario.</summary>

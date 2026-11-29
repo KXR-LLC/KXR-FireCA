@@ -11,7 +11,11 @@ namespace FireCA
     public sealed class StepScheduler
     {
         /// <summary>The behavior pass runs on the full Fire Grid at least once per second of real time.</summary>
-        public const float FullBehaviorIntervalS = 1f;
+        public const float DefaultFullBehaviorIntervalS = 1f;
+        /// <summary>The time between two behavior passes on the full Fire Grid, s of real time. The Probes lower the value.</summary>
+        public float FullBehaviorIntervalS = DefaultFullBehaviorIntervalS;
+        /// <summary>True when the last frame ran the behavior pass on the full Fire Grid.</summary>
+        public bool FullBehaviorRanThisFrame { get; private set; }
 
         readonly SimClock _clock;
         readonly WeatherModel _weather;
@@ -26,6 +30,155 @@ namespace FireCA
         int _stepsLastFrame;
         float _rateWindow;
         long _rateWindowStart;
+
+        /// <summary>
+        /// The Sim Clock value at which the Step Scheduler pauses the Sim Clock, s. The prediction tool sets the value
+        /// (docs/06-instruction-tools.md). Positive infinity means no pause.
+        /// </summary>
+        public double PauseAtSeconds = double.PositiveInfinity;
+        /// <summary>
+        /// A second pause time, s. The Baseline Run, the plan Score Card, and the tests set the value. The Sim Clock
+        /// pauses at the lower of the two pause times.
+        /// </summary>
+        public double StopAtSeconds = double.PositiveInfinity;
+        double PauseTime => System.Math.Min(PauseAtSeconds, StopAtSeconds);
+
+        /// <summary>Raised when the Sim Clock pauses at PauseAtSeconds.</summary>
+        public event System.Action PausedAtTarget;
+
+        // ---- Lesson Mode (docs/06-instruction-tools.md, "Fixed schedule") ----
+
+        /// <summary>When true, the Step Scheduler runs whole Ticks of a fixed schedule, so that a run is repeatable.</summary>
+        public bool LessonMode;
+        /// <summary>Fire steps per Tick. The size of a Fire step is dtWind over this value.</summary>
+        public int LessonFireSteps = DefaultLessonFireSteps;
+        /// <summary>The largest count of Ticks in one frame.</summary>
+        public int LessonTickBudget = DefaultLessonTickBudget;
+        public const int DefaultLessonFireSteps = 4;
+        public const int DefaultLessonTickBudget = 4;
+        /// <summary>The Weather Model updates once per this many Ticks.</summary>
+        public const int WeatherTicks = 30;
+        /// <summary>The number of the next Tick. Tick 0 is the first Tick after the spin-up.</summary>
+        public long TickNumber { get; private set; }
+        /// <summary>One Tick of the Sim Clock, s: dtWind.</summary>
+        public double TickSeconds => _wind != null ? _wind.DtWind : 2.0;
+        /// <summary>The app applies the actions of the Action Log and places the Wind Nest at the start of a Tick.</summary>
+        public System.Action<long> TickStart;
+        /// <summary>The Resource update and the firebrand update of docs/07-suppression-spotting.md run at the end of a Tick.</summary>
+        public System.Action<long> TickEnd;
+        public int TicksThisFrame { get; private set; }
+        double _tickDebt;
+
+        /// <summary>Runs one Tick of the fixed schedule.</summary>
+        public void RunTick()
+        {
+            double dt = TickSeconds;
+            double time = TickNumber * dt;
+            // 1. The actions of the Action Log with the number of the Tick, and the Scenario ignitions that are due.
+            TickStart?.Invoke(TickNumber);
+            for (int i = _pendingIgnitions.Count - 1; i >= 0; i--)
+            {
+                var ignition = _pendingIgnitions[i];
+                double at = ignition.hour * 3600.0;
+                if (at > time) continue;
+                _spread.Ignite(new Vector2(ignition.xM, ignition.zM), ignition.radiusM, at);
+                _pendingIgnitions.RemoveAt(i);
+                IgnitionApplied?.Invoke();
+            }
+            // 2. One Wind step. The Wind Solver runs the steps of a placed Wind Nest.
+            if (_wind != null && _wind.Enabled) _wind.Step();
+            // 3. The Weather Model update, once per 30 Ticks, and after a change of a manual weather value.
+            if (TickNumber % WeatherTicks == 0 || _weather.Dirty)
+            {
+                if (_weather.Update(time)) _spread.RunBehavior(true);
+            }
+            // 4. The Fire steps of a fixed size.
+            float fireDt = (float)(dt / LessonFireSteps);
+            for (int s = 0; s < LessonFireSteps; s++) _spread.StepFixed(fireDt);
+            // 5. The Resource update and the firebrand update.
+            TickEnd?.Invoke(TickNumber);
+            // 6. The Sim Clock.
+            TickNumber++;
+            _spread.SetFireTime(TickNumber * dt);
+            _clock.Advance(TickNumber * dt, 0f);
+        }
+
+        /// <summary>Raised in a Tick after a Scenario ignition. The app places the Wind Nest.</summary>
+        public System.Action IgnitionApplied;
+
+        void ClearReachedPauseTimes()
+        {
+            if (_clock.Seconds >= PauseAtSeconds - 1.0e-6) PauseAtSeconds = double.PositiveInfinity;
+            if (_clock.Seconds >= StopAtSeconds - 1.0e-6) StopAtSeconds = double.PositiveInfinity;
+        }
+
+        /// <summary>The state of the Step Scheduler that a Snapshot holds.</summary>
+        public struct State
+        {
+            public long Tick;
+            public ScenarioData.IgnitionData[] PendingIgnitions;
+        }
+
+        public State CaptureState() => new State { Tick = TickNumber, PendingIgnitions = _pendingIgnitions.ToArray() };
+
+        public void RestoreState(in State state)
+        {
+            TickNumber = state.Tick;
+            _tickDebt = 0.0;
+            _pendingIgnitions.Clear();
+            _pendingIgnitions.AddRange(state.PendingIgnitions);
+            _clock.SetSeconds(TickNumber * TickSeconds);
+        }
+
+        // The frame of Lesson Mode: whole Ticks only, up to the budget.
+        void TickLesson(float frameSeconds)
+        {
+            double dt = TickSeconds;
+            if (_clock.Playing) _tickDebt += frameSeconds * (double)_clock.TimeScale;
+            else _tickDebt = 0.0;
+            // The Sim Clock does not pass the pause time.
+            double room = PauseTime - _clock.Seconds;
+            int allowed = double.IsPositiveInfinity(room) ? LessonTickBudget : (int)System.Math.Min(LessonTickBudget, System.Math.Ceiling(room / dt - 1.0e-9));
+            int ticks = 0;
+            _windSampler.Begin();
+            _fireSampler.Begin();
+            while (_clock.Playing && _tickDebt >= dt && ticks < allowed)
+            {
+                RunTick();
+                _tickDebt -= dt;
+                ticks++;
+            }
+            _fireSampler.End();
+            _windSampler.End();
+            // A frame that spends the budget drops the rest of its time, so the debt does not grow.
+            if (ticks >= LessonTickBudget) _tickDebt = System.Math.Min(_tickDebt, dt);
+            TicksThisFrame = ticks;
+            WindStepsThisFrame = _wind != null && _wind.Enabled ? ticks : 0;
+            FireStepsThisFrame = ticks * LessonFireSteps;
+            // The sampler times hold both solvers in Lesson Mode, so the Stats HUD shows no time per step.
+            _windStepsLastFrame = 0;
+            _stepsLastFrame = 0;
+            WindBudgetSpent = FireBudgetSpent = ticks >= LessonTickBudget && _clock.Playing;
+            _clock.Advance(_clock.Seconds, frameSeconds, ticks * dt);
+
+            if (_clock.Playing && _clock.Seconds >= PauseTime - 1.0e-6)
+            {
+                _clock.Playing = false;
+                ClearReachedPauseTimes();
+                PausedAtTarget?.Invoke();
+            }
+
+            // The behavior pass on the full Fire Grid keeps the Overlays and the Probes up to date. The pass does
+            // not change the fire: each Fire step computes the behavior of the active blocks again.
+            _sinceFullBehavior += frameSeconds;
+            FullBehaviorRanThisFrame = _sinceFullBehavior >= FullBehaviorIntervalS;
+            if (FullBehaviorRanThisFrame)
+            {
+                _spread.RunBehavior(true);
+                _sinceFullBehavior = 0f;
+            }
+            UpdateRates(frameSeconds);
+        }
 
         /// <summary>The largest count of Fire steps in one frame.</summary>
         public int FireStepBudget = 8;
@@ -102,14 +255,24 @@ namespace FireCA
                 WindStepsThisFrame = spin;
                 FireStepsThisFrame = 0;
                 _stepsLastFrame = 0;
+                FullBehaviorRanThisFrame = _wind.SpunUp;
                 if (_wind.SpunUp) _spread.RunBehavior(true);
                 _clock.Advance(_clock.Seconds, frameSeconds);
                 UpdateRates(frameSeconds);
                 return;
             }
 
+            if (LessonMode)
+            {
+                TickLesson(frameSeconds);
+                return;
+            }
+
             // 1. Target Sim Clock advance.
             double target = _clock.Seconds + (_clock.Playing ? frameSeconds * (double)_clock.TimeScale : 0.0);
+            // The Sim Clock does not pass the pause time.
+            bool pauseDue = _clock.Playing && target >= PauseTime;
+            if (pauseDue) target = System.Math.Max(_clock.Seconds, PauseTime);
 
             // 2. Wind steps, until the wind time reaches the target or the budget is spent.
             int windSteps = 0;
@@ -143,7 +306,8 @@ namespace FireCA
             }
 
             _sinceFullBehavior += frameSeconds;
-            if (weatherChanged || _sinceFullBehavior >= FullBehaviorIntervalS)
+            FullBehaviorRanThisFrame = weatherChanged || _sinceFullBehavior >= FullBehaviorIntervalS;
+            if (FullBehaviorRanThisFrame)
             {
                 _spread.RunBehavior(true);
                 _sinceFullBehavior = 0f;
@@ -169,6 +333,12 @@ namespace FireCA
 
             // 7. Set the Sim Clock.
             _clock.Advance(target, frameSeconds);
+            if (pauseDue && _clock.Seconds >= PauseTime - 1.0e-6)
+            {
+                _clock.Playing = false;
+                ClearReachedPauseTimes();
+                PausedAtTarget?.Invoke();
+            }
 
             FireStepsThisFrame = steps;
             _stepsLastFrame = steps;

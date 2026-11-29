@@ -38,6 +38,17 @@ namespace FireCA
         }
     }
 
+    /// <summary>A button of the Tool Bar with an icon and no on state.</summary>
+    sealed class UiToolButton : VisualElement
+    {
+        public UiToolButton(string iconPath, Action onClick)
+        {
+            AddToClassList("fc-tool");
+            Add(new UiIcon(iconPath, 24f, UiStyle.DimText));
+            this.AddManipulator(new Clickable(onClick));
+        }
+    }
+
     /// <summary>A tool toggle of the Tool Bar: an icon, an optional text, and an on state.</summary>
     sealed class UiToolToggle : VisualElement
     {

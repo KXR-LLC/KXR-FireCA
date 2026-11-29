@@ -151,6 +151,12 @@ namespace FireCA
         public Texture SurfaceWind => _textures.Get(SimTextures.SurfaceWind);
         public Texture SolidMask => _textures.Get(SimTextures.SolidMask);
         public Texture GroundHeight => _textures.Get(SimTextures.GroundHeight);
+        /// <summary>A texture of the Wind Nest by its name. A Snapshot copies the state textures.</summary>
+        public Texture GetTexture(string name) => _textures.Get(name);
+        public Texture GetWriteTexture(string name) => _textures.GetWrite(name);
+        /// <summary>The center and the cell size of the last placement. A restore places the Wind Nest at the same box.</summary>
+        public Vector2 PlacedCenterXZ { get; private set; }
+        public float PlacedCellSizeM { get; private set; }
 
         public WindNest(ComputeShader windCompute, ComputeShader derivedCompute, TextureRegistry registry, WeatherModel weather,
             ScenarioFiles files, WindSolver parent)
@@ -198,6 +204,8 @@ namespace FireCA
         /// </summary>
         public void Place(Vector2 centerXZ, float cellSizeM)
         {
+            PlacedCenterXZ = centerXZ;
+            PlacedCellSizeM = cellSizeM;
             WindDomain domain = DomainFor(_files, centerXZ, cellSizeM);
             bool sameSize = _textures != null && domain.Nx == Domain.Nx && Mathf.Approximately(domain.CellSize, Domain.CellSize);
             if (!sameSize)

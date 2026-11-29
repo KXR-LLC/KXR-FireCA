@@ -40,6 +40,22 @@ namespace FireCA
             }
         }
 
+        /// <summary>
+        /// Lesson Mode: the Sim Clock has moved by whole Ticks in this frame. The call updates the achieved time scale.
+        /// </summary>
+        public void Advance(double targetSeconds, float frameSeconds, double advancedSeconds)
+        {
+            Seconds = Math.Max(Seconds, targetSeconds);
+            if (frameSeconds > 0f)
+            {
+                float achieved = (float)(advancedSeconds / frameSeconds);
+                AchievedTimeScale += (achieved - AchievedTimeScale) * Math.Min(1f, frameSeconds * 4f);
+            }
+        }
+
+        /// <summary>Sets the Sim Clock to a value. A restore of a Snapshot calls this.</summary>
+        public void SetSeconds(double seconds) => Seconds = seconds;
+
         /// <summary>Local solar time, hours from 0 to 24.</summary>
         public double SolarHour => (StartSolarHour + Seconds / 3600.0) % 24.0;
 

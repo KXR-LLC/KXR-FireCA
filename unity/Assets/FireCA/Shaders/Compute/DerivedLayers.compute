@@ -35,8 +35,8 @@ void SlopeKernel(uint3 id : SV_DispatchThreadID)
     int last = _FireGridSize - 1;
     int x0 = max(c.x - 1, 0), x1 = min(c.x + 1, last);
     int z0 = max(c.y - 1, 0), z1 = min(c.y + 1, last);
-    float dhdx = (_Elevation[int2(x1, c.y)] - _Elevation[int2(x0, c.y)]) / ((x1 - x0) * _FireCellSize);
-    float dhdz = (_Elevation[int2(c.x, z1)] - _Elevation[int2(c.x, z0)]) / ((z1 - z0) * _FireCellSize);
+    precise float dhdx = (_Elevation[int2(x1, c.y)] - _Elevation[int2(x0, c.y)]) / ((x1 - x0) * _FireCellSize);
+    precise float dhdz = (_Elevation[int2(c.x, z1)] - _Elevation[int2(c.x, z0)]) / ((z1 - z0) * _FireCellSize);
     _SlopeOut[c] = float2(dhdx, dhdz);
 }
 
@@ -45,8 +45,8 @@ void SlopeKernel(uint3 id : SV_DispatchThreadID)
 void NormalKernel(uint3 id : SV_DispatchThreadID)
 {
     if ((int)id.x >= _FireGridSize || (int)id.y >= _FireGridSize) return;
-    float2 g = _SlopeIn[id.xy];
-    float3 n = normalize(float3(-g.x, 1.0, -g.y));
+    precise float2 g = _SlopeIn[id.xy];
+    precise float3 n = normalize(float3(-g.x, 1.0, -g.y));
     _NormalOut[id.xy] = n.xz;
 }
 
@@ -57,7 +57,7 @@ void GroundHeightKernel(uint3 id : SV_DispatchThreadID)
     if ((int)id.x >= _WindGridSizeX || (int)id.y >= _WindGridSizeZ) return;
     int2 origin = _BlockOrigin + int2(id.xy) * _BlockSize;
     int2 last = int2(_FireGridSize - 1, _FireGridSize - 1);
-    float sum = 0.0;
+    precise float sum = 0.0;
     for (int j = 0; j < _BlockSize; j++)
     {
         for (int i = 0; i < _BlockSize; i++)

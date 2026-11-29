@@ -1,0 +1,50 @@
+// The readback of the Probes (docs/06-instruction-tools.md, "Probe"). One dispatch copies the values of the cells of
+// up to four Probes from the simulation textures to a small buffer, so the app needs one readback per update.
+#pragma kernel ProbeKernel
+
+#include "FireCACommon.hlsl"
+
+int _FireGridSize;          // Fire Grid cells per side
+float _FireCellSize;        // m
+float4 _ProbeCells[4];      // x, y: the cell of the Probe. z: 1 when the Probe exists.
+
+Texture2D<float> _Fuel;
+Texture2D<float> _Moisture1h;
+Texture2D<float> _Insolation;
+Texture2D<float> _ArrivalRead;
+Texture2D<float2> _Slope;
+Texture2D<float2> _SurfaceWind;
+Texture2D<float4> _SpreadARead;
+Texture2D<float4> _SpreadBRead;
+Texture2D<float4> _Treatment;
+SamplerState fireca_linear_clamp_sampler;
+
+// Five entries per Probe:
+// 0: 1-h moisture (fraction), insolation (W/m2), slope gradient X, slope gradient Z
+// 1: Surface Wind X, Surface Wind Z (m/s), Arrival Time (s), fuel code
+// 2: Spread A
+// 3: Spread B
+// 4: Treatment
+RWStructuredBuffer<float4> _ProbeOut;
+
+[numthreads(4, 1, 1)]
+void ProbeKernel(uint3 id : SV_DispatchThreadID)
+{
+    uint base = id.x * 5u;
+    float4 probe = _ProbeCells[id.x];
+    if (probe.z < 0.5)
+    {
+        _ProbeOut[base] = _ProbeOut[base + 1u] = _ProbeOut[base + 2u] = _ProbeOut[base + 3u] = _ProbeOut[base + 4u] = float4(0.0, 0.0, 0.0, 0.0);
+        return;
+    }
+    int2 c = clamp(int2(probe.xy), 0, _FireGridSize - 1);
+    // The Surface Wind sample is the sample of the behavior pass.
+    float2 uv = (float2(c) + 0.5) / _FireGridSize;
+    float2 wind = _SurfaceWind.SampleLevel(fireca_linear_clamp_sampler, uv, 0);
+    float2 gradient = _Slope[c];
+    _ProbeOut[base] = float4(_Moisture1h[c], _Insolation[c], gradient);
+    _ProbeOut[base + 1u] = float4(wind, _ArrivalRead[c], (float)FireCA_LoadFuelCode(_Fuel, c));
+    _ProbeOut[base + 2u] = _SpreadARead[c];
+    _ProbeOut[base + 3u] = _SpreadBRead[c];
+    _ProbeOut[base + 4u] = _Treatment[c];
+}

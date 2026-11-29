@@ -1,0 +1,43 @@
+// Kernels of Lesson Mode (docs/06-instruction-tools.md).
+#pragma kernel RandomKernel
+#pragma kernel CompareKernel
+
+#include "FireCACommon.hlsl"
+#include "FireCARandom.hlsl"
+
+uint _Seed;
+uint _Tick;
+uint _Stream;
+uint _RandomCount;
+RWStructuredBuffer<float> _RandomOut;
+
+// Writes the random value of each index. A test compares the values with the values of the C# function.
+[numthreads(64, 1, 1)]
+void RandomKernel(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _RandomCount)
+        return;
+    _RandomOut[id.x] = FireCA_Random(_Seed, _Tick, id.x, _Stream);
+}
+
+int _FireGridSize;          // Fire Grid cells per side
+float _CompareTime;         // s
+Texture2D<float> _ArrivalA;
+Texture2D<float> _ArrivalB;
+// 0: cells that are ignited in A, 1: cells that are ignited in B, 2: cells with a different ignited state.
+RWStructuredBuffer<uint> _CompareOut;
+
+// Compares the ignited state of two Arrival Time textures at one time. The tests of the repeat use this.
+[numthreads(8, 8, 1)]
+void CompareKernel(uint3 id : SV_DispatchThreadID)
+{
+    if ((int)id.x >= _FireGridSize || (int)id.y >= _FireGridSize)
+        return;
+    bool a = _ArrivalA[id.xy] <= _CompareTime;
+    bool b = _ArrivalB[id.xy] <= _CompareTime;
+    if (!a && !b)
+        return;
+    if (a) InterlockedAdd(_CompareOut[0], 1u);
+    if (b) InterlockedAdd(_CompareOut[1], 1u);
+    if (a != b) InterlockedAdd(_CompareOut[2], 1u);
+}

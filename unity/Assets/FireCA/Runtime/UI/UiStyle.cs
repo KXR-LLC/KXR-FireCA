@@ -15,8 +15,10 @@ namespace FireCA
         public static readonly Color Fire = Hex(0xF6A63A);
         public static readonly Color Line = Hex(0x2E4C6B);
         public static readonly Color Off = Hex(0x6F879E);
+        public static readonly Color Night = Hex(0x0B1724);
+        public static readonly Color Alert = Hex(0xFF7A5C);
 
-        static Color Hex(int rgb) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
+        public static Color Hex(int rgb) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
 
         /// <summary>Prepares the root of the UI document. The root does not block the pointer.</summary>
         public static void PrepareRoot(VisualElement root)

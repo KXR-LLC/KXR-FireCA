@@ -48,6 +48,9 @@ One component, the texture registry, creates and owns every simulation texture. 
 | Spread B | R16G16B16A16_SFloat | Reaction intensity (kW/m2), residence time (s), head flame length (m), no-wind rate of spread (m/s) | Spread Solver |
 | Arrival Time | R32_SFloat, two copies | Sim Clock value at ignition, s. The value `1.0e30` means not ignited. | Spread Solver |
 | Heat Flux | R16_SFloat | Heat release, kW/m2 | Spread Solver |
+| Ghost Run | R32_SFloat | The Arrival Time of an earlier run. The app holds at most 3. The Snapshots own them, and the texture registry reports their memory. | Snapshots |
+| Treatment | R8G8B8A8_UNorm | R: Fireline type (0 for none, 1/255 for a hand line, 2/255 for a dozer line). G: breach mark. B: retardant coverage ratio. A: water coverage ratio (`07-suppression-spotting.md`, "Treatment"). | Resource update |
+| Prediction Mask | R8_UNorm | 1 in each cell inside one Prediction, 0 in every other cell (`06-instruction-tools.md`, "Scoring") | Prediction tool |
 
 ### Wind footprint textures
 
@@ -158,7 +161,18 @@ The example below is normative for field names, types, and units.
   },
   "ignitions": [
     { "hour": 0.0, "xM": 4100.0, "zM": 1500.0, "radiusM": 6.0 }
-  ]
+  ],
+  "resources": {
+    "handCrewType1": 1,
+    "handCrewType2": 2,
+    "dozer": 1,
+    "airTanker": 1,
+    "helicopter": 1,
+    "airTankerFirstDropMin": 20,
+    "airTankerTurnaroundMin": 45,
+    "helicopterFirstDropMin": 6,
+    "helicopterTurnaroundMin": 6
+  }
 }
 ```
 
@@ -175,6 +189,7 @@ The example below is normative for field names, types, and units.
 | `wind[]` | Background wind at 6.1 m above flat ground. `hour` is hours from Sim Clock zero. The Weather Model interpolates between entries. |
 | `moisture` | Initial fuel moisture values, in percent |
 | `ignitions[]` | Ignition circles. `hour` is hours from Sim Clock zero. `xM` and `zM` are world coordinates. |
+| `resources` | Optional. The count of each Resource type, and the first drop time and the turnaround time of each aircraft type, in minutes (`07-suppression-spotting.md`, "Scenario fields"). A Scenario with no `resources` object has the values of the example. The app has at most 16 Resources. |
 | `groundImageFile` | Optional. The file name of the Ground Image, a JPEG or PNG color image of the ground (`decisions.md`, decision D29). The example above has no Ground Image. |
 
 ### Validation

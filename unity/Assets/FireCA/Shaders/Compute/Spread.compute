@@ -11,6 +11,10 @@
 #pragma kernel IgniteKernel
 #pragma kernel ClearKernel
 #pragma kernel CountNonFiniteKernel
+#pragma kernel ClearTreatmentKernel
+#pragma kernel BreachKernel
+// The variant with no keyword does not read the Treatment, so an empty Treatment has no cost (decision D39).
+#pragma multi_compile_local _ FIRECA_TREATMENT
 
 #include "FireCACommon.hlsl"
 #include "Rothermel.hlsl"
@@ -53,6 +57,12 @@ Texture2D<float> _ActiveMaskRead;
 Texture2D<float4> _BlockStatsRead;
 Texture2D<float4> _CheckTexture;
 Texture2D<float> _HeatFluxRead;
+// The Treatment (docs/07-suppression-spotting.md). R: Fireline type, G: breach mark, B: retardant ratio, A: water ratio.
+Texture2D<float4> _Treatment;
+RWTexture2D<float4> _TreatmentOut;
+float _RetardantStrength;
+float _WaterStrength;
+float4 _HoldLimits;         // the hold limit of a hand line, of a dozer line, and of retardant, m of flame length
 SamplerState fireca_linear_clamp_sampler;
 
 RWTexture2D<float4> _SpreadAOut;
@@ -81,12 +91,39 @@ void BehaviorKernel(uint3 id : SV_DispatchThreadID, uint3 groupId : SV_GroupID)
     int2 c = int2(id.xy);
     FuelConstants k = _FuelTable[FireCA_LoadFuelCode(_Fuel, c)];
 
-    float extent = _FireGridSize * _FireCellSize;
-    float2 uv = (float2(c) + 0.5) * _FireCellSize / extent;
-    float2 wind = _SurfaceWind.SampleLevel(fireca_linear_clamp_sampler, uv, 0);
+    precise float extent = _FireGridSize * _FireCellSize;
+    precise float2 uv = (float2(c) + 0.5) * _FireCellSize / extent;
+    precise float2 wind = _SurfaceWind.SampleLevel(fireca_linear_clamp_sampler, uv, 0);
 
-    float4 a, b;
-    FireCA_Behavior(k, _Moisture1h[c], _M10, _M100, _MLive, _Slope[c], wind, a, b);
+    precise float m1 = _Moisture1h[c];
+    precise float m10 = _M10;
+    precise float m100 = _M100;
+#if defined(FIRECA_TREATMENT)
+    {
+        precise float4 treatment = _Treatment[c];
+        // An intact Fireline cell has no fuel.
+        if (treatment.r > 0.001 && treatment.g < 0.5)
+        {
+            _SpreadAOut[c] = float4(0.0, 0.0, 0.0, 0.0);
+            _SpreadBOut[c] = float4(0.0, 0.0, 0.0, 0.0);
+            return;
+        }
+        // Retardant and water move the dead fuel moisture values toward the moisture of extinction.
+        precise float cover = saturate(_RetardantStrength * treatment.b + _WaterStrength * treatment.a);
+        if (cover > 0.0)
+        {
+            m1 = lerp(clamp(m1, 0.01, 0.60), k.mxDead, cover);
+            m10 = lerp(m10, k.mxDead, cover);
+            m100 = lerp(m100, k.mxDead, cover);
+            // Full coverage gives the moisture of extinction with no rounding.
+            if (cover >= 1.0)
+                m1 = m10 = m100 = k.mxDead;
+        }
+    }
+#endif
+
+    precise float4 a, b;
+    FireCA_Behavior(k, m1, m10, m100, _MLive, _Slope[c], wind, a, b);
     _SpreadAOut[c] = a;
     _SpreadBOut[c] = b;
 }
@@ -95,7 +132,15 @@ void BehaviorKernel(uint3 id : SV_DispatchThreadID, uint3 groupId : SV_GroupID)
 
 bool Burnable(int2 cell)
 {
-    return FireCA_IsBurnable(FireCA_LoadFuelCode(_Fuel, cell));
+    if (!FireCA_IsBurnable(FireCA_LoadFuelCode(_Fuel, cell)))
+        return false;
+#if defined(FIRECA_TREATMENT)
+    // An intact Fireline cell is not burnable. A breached Fireline cell burns with the fuel code of the Fuel texture.
+    float4 treatment = _Treatment[cell];
+    return !(treatment.r > 0.001 && treatment.g < 0.5);
+#else
+    return true;
+#endif
 }
 
 // False when a cell between the source (c + o) and the destination (c) is not burnable.
@@ -119,21 +164,21 @@ void ArrivalKernel(uint3 id : SV_DispatchThreadID, uint3 groupId : SV_GroupID)
     if (!BlockIsActive(groupId))
         return;
     int2 c = int2(id.xy);
-    float current = _ArrivalRead[c];
+    precise float current = _ArrivalRead[c];
     if (current < 1.0e29)
     {
         _ArrivalOut[c] = current;
         return;
     }
-    float4 a = _SpreadARead[c];
+    precise float4 a = _SpreadARead[c];
     if (!Burnable(c) || a.x <= 0.0)
     {
         _ArrivalOut[c] = FIRECA_NOT_IGNITED;
         return;
     }
 
-    float hc = _Elevation[c];
-    float best = FIRECA_NOT_IGNITED;
+    precise float hc = _Elevation[c];
+    precise float best = FIRECA_NOT_IGNITED;
     for (int oy = -2; oy <= 2; oy++)
     {
         for (int ox = -2; ox <= 2; ox++)
@@ -144,7 +189,7 @@ void ArrivalKernel(uint3 id : SV_DispatchThreadID, uint3 groupId : SV_GroupID)
             int2 n = c + o;
             if (n.x < 0 || n.y < 0 || n.x >= _FireGridSize || n.y >= _FireGridSize)
                 continue;
-            float tn = _ArrivalRead[n];
+            precise float tn = _ArrivalRead[n];
             if (tn >= 1.0e29)
                 continue;
             if (_Now - tn > _SourceHoldS)
@@ -152,15 +197,15 @@ void ArrivalKernel(uint3 id : SV_DispatchThreadID, uint3 groupId : SV_GroupID)
             if (!PathIsBurnable(c, o))
                 continue;
 
-            float flat = length(float2(o)) * _FireCellSize;
-            float2 d = -float2(o) / length(float2(o));          // from the source toward the cell
-            float dh = hc - _Elevation[n];
-            float dist = sqrt(flat * flat + dh * dh);
-            float rn = FireCA_RateAt(_SpreadARead[n], d);
-            float rc = FireCA_RateAt(a, d);
+            precise float flat = length(float2(o)) * _FireCellSize;
+            precise float2 d = -float2(o) / length(float2(o));          // from the source toward the cell
+            precise float dh = hc - _Elevation[n];
+            precise float dist = sqrt(flat * flat + dh * dh);
+            precise float rn = FireCA_RateAt(_SpreadARead[n], d);
+            precise float rc = FireCA_RateAt(a, d);
             if (rn <= 0.0 || rc <= 0.0)
                 continue;
-            float r = 2.0 * rn * rc / (rn + rc);
+            precise float r = 2.0 * rn * rc / (rn + rc);
             best = min(best, tn + dist / r);
         }
     }
@@ -175,17 +220,17 @@ void HeatFluxKernel(uint3 id : SV_DispatchThreadID, uint3 groupId : SV_GroupID)
     if (!BlockIsActive(groupId))
         return;
     int2 c = int2(id.xy);
-    float arrival = _ArrivalRead[c];
-    float flux = 0.0;
-    float end = _Now + _Dt;
-    float age = end - arrival;
+    precise float arrival = _ArrivalRead[c];
+    precise float flux = 0.0;
+    precise float end = _Now + _Dt;
+    precise float age = end - arrival;
     // A cell that is burned out releases no heat (docs/decisions.md, decision D10).
     if (arrival < 1.0e29 && age >= 0.0 && age < _SourceHoldS)
     {
-        float4 b = _SpreadBRead[c];
-        float tR = b.y;
-        float overlap = max(0.0, min(end, arrival + tR) - max(_Now, arrival)) / max(_Dt, 1.0e-6);
-        float smolder = age > tR ? _SmolderFraction * exp(-(age - tR) / _SmolderDecayS) : 0.0;
+        precise float4 b = _SpreadBRead[c];
+        precise float tR = b.y;
+        precise float overlap = max(0.0, min(end, arrival + tR) - max(_Now, arrival)) / max(_Dt, 1.0e-6);
+        precise float smolder = age > tR ? _SmolderFraction * exp(-(age - tR) / _SmolderDecayS) : 0.0;
         flux = b.x * (overlap + smolder);
         if (flux < 1.0)
             flux = 0.0;
@@ -206,7 +251,7 @@ void HeatFluxCoarseKernel(uint3 id : SV_DispatchThreadID)
         return;
     }
     int2 origin = int2(id.xy) * _BlockSize;
-    float sum = 0.0;
+    precise float sum = 0.0;
     for (int j = 0; j < _BlockSize; j++)
     {
         for (int i = 0; i < _BlockSize; i++)
@@ -231,20 +276,20 @@ void BlockStatsKernel(uint3 id : SV_DispatchThreadID)
     if (_FullGrid == 0 && _ActiveMaskRead[id.xy] < 0.5)
         return;
     int2 origin = int2(id.xy) * _BlockSize;
-    float end = _Now + _Dt;
-    float active = 0.0, rMax = 0.0, ignited = 0.0, flaming = 0.0;
+    precise float end = _Now + _Dt;
+    precise float active = 0.0, rMax = 0.0, ignited = 0.0, flaming = 0.0;
     for (int j = 0; j < _BlockSize; j++)
     {
         for (int i = 0; i < _BlockSize; i++)
         {
             int2 c = origin + int2(i, j);
-            float arrival = _ArrivalRead[c];
-            float4 a = _SpreadARead[c];
+            precise float arrival = _ArrivalRead[c];
+            precise float4 a = _SpreadARead[c];
             rMax = max(rMax, a.x);
             if (arrival < 1.0e29)
             {
                 ignited += 1.0;
-                float age = end - arrival;
+                precise float age = end - arrival;
                 if (age < _MaskHoldS)
                     active = 1.0;
                 if (age < _SpreadBRead[c].y)
@@ -261,7 +306,7 @@ void ActiveMaskKernel(uint3 id : SV_DispatchThreadID)
 {
     if ((int)id.x >= _FootprintSizeX || (int)id.y >= _FootprintSizeZ)
         return;
-    float active = 0.0;
+    precise float active = 0.0;
     for (int j = -1; j <= 1; j++)
     {
         for (int i = -1; i <= 1; i++)
@@ -282,11 +327,11 @@ void ReduceKernel(uint3 id : SV_DispatchThreadID)
 {
     if ((int)id.x >= _FootprintSizeZ)
         return;
-    float4 sum = float4(0.0, 0.0, 0.0, 0.0);
+    precise float4 sum = float4(0.0, 0.0, 0.0, 0.0);
     for (int i = 0; i < _FootprintSizeX; i++)
     {
         int2 b = int2(i, id.x);
-        float4 s = _BlockStatsRead[b];
+        precise float4 s = _BlockStatsRead[b];
         if (_ActiveMaskRead[b] > 0.5)
         {
             sum.x += 1.0;
@@ -307,7 +352,7 @@ void IgniteKernel(uint3 id : SV_DispatchThreadID)
     int2 c = _IgniteOrigin + int2(id.xy);
     if (c.x < 0 || c.y < 0 || c.x >= _FireGridSize || c.y >= _FireGridSize)
         return;
-    float2 center = (float2(c) + 0.5) * _FireCellSize;
+    precise float2 center = (float2(c) + 0.5) * _FireCellSize;
     if (distance(center, _IgniteCircle.xy) > _IgniteCircle.z)
         return;
     if (!Burnable(c))
@@ -324,6 +369,70 @@ void ClearKernel(uint3 id : SV_DispatchThreadID)
     _ArrivalOut[id.xy] = FIRECA_NOT_IGNITED;
     _ArrivalOutB[id.xy] = FIRECA_NOT_IGNITED;
     _HeatFluxOut[id.xy] = 0.0;
+}
+
+// ---- breach pass: a Fireline cell or a retardant cell fails under long flames ----
+
+// The flame length in the direction from a flaming neighbor to the cell follows from the rate of spread in that
+// direction (docs/07-suppression-spotting.md, "Breach"). The pass runs after the heat flux pass.
+[numthreads(FIRECA_GROUP, FIRECA_GROUP, 1)]
+void BreachKernel(uint3 id : SV_DispatchThreadID, uint3 groupId : SV_GroupID)
+{
+#if defined(FIRECA_TREATMENT)
+    if (!BlockIsActive(groupId))
+        return;
+    int2 c = int2(id.xy);
+    precise float4 treatment = _TreatmentOut[c];
+    bool fireline = treatment.r > 0.001 && treatment.g < 0.5;
+    bool retardant = treatment.b > 0.0;
+    if (!fireline && !retardant)
+        return;
+    precise float end = _Now + _Dt;
+    precise float flame = 0.0;
+    for (int oy = -1; oy <= 1; oy++)
+    {
+        for (int ox = -1; ox <= 1; ox++)
+        {
+            if (ox == 0 && oy == 0)
+                continue;
+            int2 n = c + int2(ox, oy);
+            if (n.x < 0 || n.y < 0 || n.x >= _FireGridSize || n.y >= _FireGridSize)
+                continue;
+            precise float arrival = _ArrivalRead[n];
+            if (arrival >= 1.0e29)
+                continue;
+            precise float4 b = _SpreadBRead[n];
+            precise float age = end - arrival;
+            if (age < 0.0 || age >= b.y)
+                continue;
+            precise float4 a = _SpreadARead[n];
+            if (a.x <= 0.0)
+                continue;
+            precise float2 d = -float2(ox, oy) / length(float2(ox, oy));    // from the neighbor toward the cell
+            flame = max(flame, b.z * pow(saturate(FireCA_RateAt(a, d) / a.x), 0.46));
+        }
+    }
+    bool changed = false;
+    if (fireline && flame > (treatment.r > 1.5 / 255.0 ? _HoldLimits.y : _HoldLimits.x))
+    {
+        treatment.g = 1.0;
+        changed = true;
+    }
+    if (retardant && flame > _HoldLimits.z)
+    {
+        treatment.b = 0.0;
+        changed = true;
+    }
+    if (changed)
+        _TreatmentOut[c] = treatment;
+#endif
+}
+
+// Sets every channel of the Treatment to 0.
+[numthreads(FIRECA_GROUP, FIRECA_GROUP, 1)]
+void ClearTreatmentKernel(uint3 id : SV_DispatchThreadID)
+{
+    _TreatmentOut[id.xy] = float4(0.0, 0.0, 0.0, 0.0);
 }
 
 // ---- test support: counts the values of a texture that are NaN or infinite ----

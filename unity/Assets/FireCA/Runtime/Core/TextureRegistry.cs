@@ -20,6 +20,10 @@ namespace FireCA
         public const string SpreadB = "Spread B";
         public const string ArrivalTime = "Arrival Time";
         public const string HeatFlux = "Heat Flux";
+        /// <summary>The cells inside one Prediction, 1 or 0 (docs/06-instruction-tools.md, "Scoring").</summary>
+        public const string PredictionMask = "Prediction Mask";
+        /// <summary>The Firelines, the retardant coverage, and the water coverage (docs/07-suppression-spotting.md).</summary>
+        public const string Treatment = "Treatment";
         // Wind footprint
         public const string GroundHeight = "Ground Height";
         public const string SurfaceHeating = "Surface Heating";
@@ -79,6 +83,8 @@ namespace FireCA
             new Spec(SimTextures.SpreadB, GraphicsFormat.R16G16B16A16_SFloat, GridKind.Fire),
             new Spec(SimTextures.ArrivalTime, GraphicsFormat.R32_SFloat, GridKind.Fire, copies: 2, filter: FilterMode.Point),
             new Spec(SimTextures.HeatFlux, GraphicsFormat.R16_SFloat, GridKind.Fire),
+            new Spec(SimTextures.PredictionMask, GraphicsFormat.R8_UNorm, GridKind.Fire, filter: FilterMode.Point),
+            new Spec(SimTextures.Treatment, GraphicsFormat.R8G8B8A8_UNorm, GridKind.Fire, filter: FilterMode.Point),
 
             new Spec(SimTextures.GroundHeight, GraphicsFormat.R32_SFloat, GridKind.Footprint),
             new Spec(SimTextures.SurfaceHeating, GraphicsFormat.R16_SFloat, GridKind.Footprint),
@@ -104,6 +110,8 @@ namespace FireCA
         public GridSpec Grid { get; private set; }
         /// <summary>Total GPU memory of the simulation textures, bytes.</summary>
         public long TotalBytes { get; private set; }
+        /// <summary>The GPU memory of the Snapshots and the Ghost Runs, bytes. The Stats HUD reports the value.</summary>
+        public long SnapshotBytes { get; set; }
 
         public void Create(GridSpec grid)
         {

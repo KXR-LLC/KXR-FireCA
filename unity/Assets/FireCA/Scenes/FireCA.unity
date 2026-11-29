@@ -134,6 +134,12 @@ GameObject:
   - component: {fileID: 23101263}
   - component: {fileID: 23101265}
   - component: {fileID: 23101266}
+  - component: {fileID: 23101268}
+  - component: {fileID: 23101267}
+  - component: {fileID: 23101269}
+  - component: {fileID: 23101270}
+  - component: {fileID: 23101271}
+  - component: {fileID: 23101272}
   m_Layer: 0
   m_Name: FireCA
   m_TagString: Untagged
@@ -250,6 +256,89 @@ MonoBehaviour:
   fireMaterial: {fileID: 2100000, guid: 6d2144108bedc14428b0ed3aecb9fb89, type: 2}
   plantModelData: {fileID: 4900000, guid: cc82bfdc93400ac488580446042646c7, type: 3}
   leafAtlas: {fileID: 2800000, guid: 7f599babee7b36246a175e423ea951cb, type: 3}
+--- !u!114 &23101267
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 23101259}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e1431ec4221ebae46b5b59643bc5422c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FireCA.Runtime::FireCA.AnnotationTools
+  annotationCompute: {fileID: 7200000, guid: c6efcebeccbd7aa488b2bdab42a16b92, type: 3}
+  lineMaterial: {fileID: 2100000, guid: accbe36e069b67346bbc56122749194f, type: 2}
+--- !u!114 &23101268
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 23101259}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3cdcbaeb5c39d3b45b7736fbdee65505, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FireCA.Runtime::FireCA.MapView
+  mapMaterial: {fileID: 2100000, guid: 7523bfcf00b1a7c429594d225628cd53, type: 2}
+--- !u!114 &23101269
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 23101259}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 743bd1530ab7c594d8166c66d78964cc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FireCA.Runtime::FireCA.Probes
+  probeCompute: {fileID: 7200000, guid: a4b714cada6c7ea4c81a8cd5852327d1, type: 3}
+--- !u!114 &23101270
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 23101259}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 316494802c630d744890b42da8892c2a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FireCA.Runtime::FireCA.Snapshots
+  lessonCompute: {fileID: 7200000, guid: d4b4c2b4d4ce92442b61927f35e4482e, type: 3}
+--- !u!114 &23101271
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 23101259}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 15e6339d1a29bfc46ac49837952a631a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FireCA.Runtime::FireCA.Suppression
+  suppressionCompute: {fileID: 7200000, guid: 32521d205ff6eda4bbd4bb5b8fb3cd14, type: 3}
+  settings: {fileID: 11400000, guid: 27130b43ebb547f44a3ba88e4697024d, type: 2}
+--- !u!114 &23101272
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 23101259}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a68f5d51a468ae04faa83e07c13bb1d7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FireCA.Runtime::FireCA.Firebrands
+  firebrandCompute: {fileID: 7200000, guid: d022b9d3f30841f498c58839f164ede8, type: 3}
+  brandMaterial: {fileID: 2100000, guid: 7fa2f62da29a7ab449e706609d2de8a7, type: 2}
+  settings: {fileID: 11400000, guid: 27130b43ebb547f44a3ba88e4697024d, type: 2}
+  LogLandings: 0
 --- !u!1 &157207112
 GameObject:
   m_ObjectHideFlags: 0

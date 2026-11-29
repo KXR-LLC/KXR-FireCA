@@ -21,8 +21,11 @@ namespace FireCA
         Label _scenario, _terrain, _windSpeed, _windFrom, _clock, _elapsed, _conditionsTimeScale;
         Label _air, _humidity, _sun, _deadMoisture, _liveMoisture, _burning, _burnt, _burningPlants;
         WindDial _dial;
+        Label _windUnit;
         // Performance
         Label _plants, _windNest, _fireGrid, _windGrid, _activeBlocks, _burnedArea, _fireSteps, _windSteps, _cellUpdates, _timeScale, _frame, _memory;
+        Label _lesson, _snapshotMemory;
+        Snapshots _snapshots;
         float _elapsedS;
         int _frames;
 
@@ -78,7 +81,8 @@ namespace FireCA
             speedRow.style.alignItems = Align.FlexEnd;
             _windSpeed = UiStyle.Text_(NotBuilt, "fc-mono-bold", "fc-wind-speed");
             speedRow.Add(_windSpeed);
-            speedRow.Add(UiStyle.Text_("m/s", "fc-mono", "fc-dim", "fc-wind-unit"));
+            _windUnit = UiStyle.Text_("m/s", "fc-mono", "fc-dim", "fc-wind-unit");
+            speedRow.Add(_windUnit);
             windText.Add(speedRow);
             _windFrom = UiStyle.Text_("", "fc-mono");
             windText.Add(_windFrom);
@@ -101,7 +105,12 @@ namespace FireCA
             _burning = UiStyle.Readout(page, "Area burning", true);
             _burnt = UiStyle.Readout(page, "Area burnt");
             _burningPlants = UiStyle.Readout(page, "Burning Plants in view");
+            _firebrandsInFlight = UiStyle.Readout(page, "Firebrands in flight");
+            _spotFires = UiStyle.Readout(page, "Spot Fires");
         }
+
+        Label _firebrandsInFlight, _spotFires;
+        Firebrands _firebrands;
 
         void BuildPerformance(VisualElement page)
         {
@@ -117,6 +126,8 @@ namespace FireCA
             _timeScale = UiStyle.Readout(page, "Time scale");
             _frame = UiStyle.Readout(page, "Frame");
             _memory = UiStyle.Readout(page, "Texture memory");
+            _lesson = UiStyle.Readout(page, "Lesson Mode");
+            _snapshotMemory = UiStyle.Readout(page, "Snapshots");
         }
 
         void Update()
@@ -150,7 +161,9 @@ namespace FireCA
         {
             ScenarioFiles s = _app.Scenario;
             _scenario.text = s.Id;
-            _terrain.text = $"{s.Grid.ExtentM / 1000f:F1} km x {s.Grid.ExtentM / 1000f:F1} km, {s.MinElevation:F0} m to {s.MaxElevation:F0} m";
+            _terrain.text = Units.IsSI
+                ? $"{s.Grid.ExtentM / 1000f:F1} km x {s.Grid.ExtentM / 1000f:F1} km, {s.MinElevation:F0} m to {s.MaxElevation:F0} m"
+                : $"{s.Grid.ExtentM / Units.MileM:F1} mi x {s.Grid.ExtentM / Units.MileM:F1} mi, {Units.Elevation(s.MinElevation)} to {Units.Elevation(s.MaxElevation)}";
 
             SimClock clock = _app.Clock;
             bool spinningUp = _app.Scheduler != null && _app.Scheduler.SpinningUp;
@@ -166,9 +179,11 @@ namespace FireCA
             {
                 bool calm = weather.WindSpeedMps < 0.05f;
                 _dial.Set(weather.WindFromDeg, calm);
-                _windSpeed.text = $"{weather.WindSpeedMps:F1}";
+                // Every readout follows the Unit System (docs/06-instruction-tools.md).
+                _windSpeed.text = $"{Units.WindSpeedValue(weather.WindSpeedMps):F1}";
+                _windUnit.text = Units.WindSpeedUnit;
                 _windFrom.text = calm ? "calm" : $"from {weather.WindFromDeg:F0} deg ({UiStyle.CompassPoint(weather.WindFromDeg)})";
-                _air.text = $"{weather.ReferenceTempC:F1} deg C";
+                _air.text = Units.Temperature(weather.ReferenceTempC);
                 _humidity.text = $"{weather.ReferenceRhPct:F0} %";
                 float sunElevation = Mathf.Asin(Mathf.Clamp(weather.SunDirection.y, -1f, 1f)) * Mathf.Rad2Deg;
                 _sun.text = $"{sunElevation:F0} deg";
@@ -180,10 +195,23 @@ namespace FireCA
             if (spread != null)
             {
                 double cellHa = GridSpec.FireCellSizeM * GridSpec.FireCellSizeM / 10000.0;
-                _burning.text = $"{spread.FlamingCells * cellHa:N1} ha";
-                _burnt.text = $"{spread.BurnedAreaHa:N1} ha";
+                _burning.text = Units.Area(spread.FlamingCells * cellHa);
+                _burnt.text = Units.Area(spread.BurnedAreaHa);
             }
             _burningPlants.text = _vegetation != null && _vegetation.Visible ? $"{_vegetation.BurningDrawn:N0}" : "off";
+            if (_firebrands == null) _firebrands = FindFirstObjectByType<Firebrands>();
+            if (_firebrands == null || !_app.FirebrandsEnabled || !_app.LessonMode)
+            {
+                _firebrandsInFlight.text = "off";
+                _spotFires.text = "off";
+            }
+            else
+            {
+                FirebrandStats brands = _firebrands.Stats;
+                // The count of skipped Firebrands is on show when the Firebrand buffer was full.
+                _firebrandsInFlight.text = brands.Skipped > 0 ? $"{brands.InFlight:N0}, {brands.Skipped:N0} skipped" : $"{brands.InFlight:N0}";
+                _spotFires.text = $"{brands.SpotFires:N0}";
+            }
         }
 
         void RefreshPerformance()
@@ -194,7 +222,7 @@ namespace FireCA
             {
                 GridSpec grid = _app.Scenario.Grid;
                 _activeBlocks.text = $"{spread.ActiveBlocks:N0} of {grid.WindCellsX * grid.WindCellsZ:N0}";
-                _burnedArea.text = $"{spread.BurnedAreaHa:N1} ha";
+                _burnedArea.text = Units.Area(spread.BurnedAreaHa);
                 string gpu = scheduler.FireStepGpuMs > 0f ? $"{scheduler.FireStepGpuMs:F2} ms" : "no GPU timing";
                 _fireSteps.text = $"{scheduler.FireStepsPerSecond:F0} steps/s, {gpu}";
                 if (_app.Wind != null && _app.Wind.Enabled)
@@ -223,6 +251,22 @@ namespace FireCA
             _windNest.text = nested
                 ? $"{nest.Domain.Nx} x {nest.Domain.Ny} x {nest.Domain.Nz} cells of {nest.Domain.CellSize:F0} m"
                 : _app.WindNestEnabled ? "not placed" : "off";
+            // Lesson Mode: the Tick number and the count of Fire steps in which a front could cross more than one cell.
+            StepScheduler lessonScheduler = _app.Scheduler;
+            _lesson.text = _app.LessonMode && lessonScheduler != null && _app.Spread != null
+                ? $"Tick {lessonScheduler.TickNumber:N0}, {_app.Spread.StepWarnings:N0} step warnings"
+                : "off";
+            if (_snapshots == null) _snapshots = FindFirstObjectByType<Snapshots>();
+            if (_snapshots == null || (_snapshots.Items.Count == 0 && _snapshots.Ghosts.Count == 0)) _snapshotMemory.text = "none";
+            else
+            {
+                // The memory of each Snapshot, then the count of Ghost Runs.
+                var parts = new System.Collections.Generic.List<string>();
+                foreach (Snapshot s in _snapshots.Items) parts.Add($"{s.Bytes / (1024.0 * 1024.0):F0}");
+                _snapshotMemory.text = (parts.Count > 0 ? string.Join(" + ", parts) + " MB" : "0 MB")
+                    + (_snapshots.Ghosts.Count > 0 ? $", {_snapshots.Ghosts.Count} Ghost Runs" : "")
+                    + $", total {_app.Registry.SnapshotBytes / (1024.0 * 1024.0):F0} MB";
+            }
             // The Texture memory holds the textures of the Wind Nest too.
             _memory.text = $"{(_app.Registry.TotalBytes + (nested ? nest.TotalBytes : 0)) / (1024.0 * 1024.0):F0} MB";
         }

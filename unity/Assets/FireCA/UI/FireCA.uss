@@ -217,3 +217,85 @@
 .fc-legend-bar { height: 12px; border-radius: 2px; margin-top: 2px; }
 .fc-swatch { width: 12px; height: 12px; border-radius: 2px; margin-right: 8px; }
 .fc-swatch-row { flex-direction: row; align-items: center; margin-top: 2px; }
+
+/* Map View and Inset (docs/decisions.md, decision D36) */
+.fc-map-main { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.fc-map-canvas { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.fc-map-label { position: absolute; text-shadow: 0 0 3px #07131E; -unity-text-outline-width: 0.4px; -unity-text-outline-color: #07131E; }
+.fc-inset { position: absolute; border-width: 2px; border-color: #2E4C6B; border-radius: 6px; overflow: hidden; }
+.fc-inset:hover { border-color: #5CC8EA; }
+.fc-inset-fill { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.fc-inset-caption { position: absolute; left: 8px; top: 6px; color: #E8F0F7; text-shadow: 0 0 3px #07131E; }
+.fc-map-furniture { position: absolute; left: 16px; bottom: 16px; padding-left: 14px; padding-right: 14px; padding-top: 10px; padding-bottom: 10px; }
+.fc-scale-bar { height: 8px; border-left-width: 2px; border-right-width: 2px; border-bottom-width: 2px; border-color: #E8F0F7; }
+.fc-legend--raised { bottom: 100px; }
+
+/* Tool groups of the Tool Bar */
+.fc-tool-group { flex-direction: row; align-items: center; }
+
+/* Options of a tool, under the Tool Bar */
+.fc-tool-options { position: absolute; left: 16px; top: 72px; width: 280px; padding-left: 16px; padding-right: 16px; padding-top: 12px; padding-bottom: 14px; }
+
+/* Help text of the active tool */
+.fc-help-line { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; padding-left: 16px; padding-right: 16px; padding-top: 8px; padding-bottom: 8px; }
+
+/* Score Card */
+.fc-score-card { position: absolute; left: 50%; top: 72px; translate: -50% 0; width: 640px; }
+.fc-score-rows { padding-left: 20px; padding-right: 20px; padding-top: 8px; }
+.fc-score-row { flex-direction: row; align-items: center; height: 30px; border-radius: 3px; padding-left: 8px; padding-right: 8px; }
+.fc-score-row:hover { background-color: #17304A; }
+.fc-score-row--on { background-color: #163A4E; }
+.fc-score-row--head { height: 24px; }
+.fc-score-row--head:hover { background-color: rgba(0, 0, 0, 0); }
+.fc-score-team { width: 90px; -unity-font: url("project://database/Assets/FireCA/UI/Fonts/B612-Bold.ttf"); }
+.fc-score-cell { flex-grow: 1; flex-basis: 0; -unity-text-align: middle-right; }
+.fc-score-foot { padding-left: 20px; padding-right: 20px; padding-bottom: 16px; }
+
+/* Annotation list of the Control Panel */
+.fc-annotation-row { flex-direction: row; align-items: center; justify-content: space-between; }
+
+/* Probe pins, Probe Panel, and Graph Panel (docs/decisions.md, decision D37) */
+.fc-pin { position: absolute; width: 22px; height: 22px; border-radius: 11px; border-width: 2px; background-color: rgba(11, 23, 36, 0.92); align-items: center; justify-content: center; }
+.fc-pin > .fc-text { font-size: 12px; }
+.fc-pin--on { background-color: #17304A; border-width: 3px; }
+.fc-probe-panel { position: absolute; left: 16px; top: 72px; width: 340px; }
+.fc-probe-head { padding-left: 16px; padding-right: 12px; padding-top: 10px; padding-bottom: 6px; border-bottom-width: 1px; border-color: #2E4C6B; }
+.fc-probe-chip { width: 26px; height: 26px; margin-left: 8px; border-radius: 13px; border-width: 2px; align-items: center; justify-content: center; }
+.fc-probe-chip > .fc-text { font-size: 12px; }
+.fc-probe-body { padding-left: 16px; padding-right: 16px; padding-top: 10px; padding-bottom: 12px; }
+.fc-probe-gap { height: 1px; background-color: #2E4C6B; margin-top: 7px; margin-bottom: 6px; }
+.fc-probe-note { margin-top: 4px; }
+.fc-probe-reasons { margin-top: 6px; align-items: flex-start; }
+.fc-probe-budget { flex-grow: 1; margin-right: 12px; }
+.fc-budget-bar { height: 12px; margin-top: 4px; margin-bottom: 4px; border-radius: 2px; background-color: #223F5E; overflow: hidden; }
+.fc-button--small { height: 26px; margin-top: 0; padding-left: 10px; padding-right: 10px; flex-grow: 0; flex-basis: auto; }
+.fc-graph-panel { position: absolute; left: 16px; bottom: 72px; right: 350px; padding-left: 16px; padding-right: 16px; padding-top: 8px; padding-bottom: 8px; }
+.fc-graph-head { margin-bottom: 4px; }
+.fc-graph-path { margin-top: 0; margin-right: 12px; }
+.fc-graph-span { width: 90px; height: 26px; margin-top: 0; margin-right: 8px; }
+.fc-graph-row { height: 74px; align-items: stretch; margin-top: 4px; }
+.fc-graph-side { width: 200px; margin-right: 10px; }
+.fc-graph-side > .fc-select { height: 26px; margin-top: 0; margin-bottom: 2px; }
+.fc-graph-chart { flex-grow: 1; background-color: rgba(11, 23, 36, 0.6); border-radius: 3px; }
+.fc-graph-axis { margin-left: 210px; margin-top: 2px; }
+
+/* Snapshots group (docs/decisions.md, decision D38) */
+.fc-snapshot-row { margin-top: 6px; }
+.fc-snapshot-row > .fc-text { flex-shrink: 1; font-size: 12px; }
+
+/* Resource Panel and Resource icons (docs/decisions.md, decision D39) */
+.fc-resource-panel { position: absolute; right: 16px; top: 420px; width: 340px; }
+.fc-resource-rows { padding-left: 8px; padding-right: 8px; padding-top: 6px; }
+.fc-resource-row { padding-left: 8px; padding-right: 8px; padding-top: 4px; padding-bottom: 4px; border-radius: 4px; border-width: 1px; border-color: rgba(0, 0, 0, 0); }
+.fc-resource-row:hover { background-color: #17304A; }
+.fc-resource-row--on { background-color: #163A4E; border-color: #5CC8EA; }
+.fc-resource-chip { width: 28px; height: 20px; margin-right: 8px; border-radius: 3px; border-width: 1px; border-color: #9FB4C8; align-items: center; justify-content: center; }
+.fc-resource-chip > .fc-text { font-size: 10px; }
+.fc-resource-order { margin-left: 36px; margin-top: 2px; }
+.fc-order-cancel { width: 18px; height: 18px; border-radius: 3px; align-items: center; justify-content: center; }
+.fc-order-cancel:hover { background-color: #223F5E; }
+.fc-resource-foot { padding-left: 16px; padding-right: 16px; padding-bottom: 10px; }
+.fc-resource-pin { position: absolute; width: 26px; height: 20px; border-radius: 4px; border-width: 2px; border-color: #E8F0F7; background-color: rgba(11, 23, 36, 0.92); align-items: center; justify-content: center; }
+.fc-resource-pin > .fc-text { font-size: 10px; }
+.fc-resource-pin--on { border-color: #5CC8EA; background-color: #163A4E; }
+.fc-resource-pin--alert { border-color: #FF7A5C; }

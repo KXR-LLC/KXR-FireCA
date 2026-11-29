@@ -43,6 +43,8 @@ namespace FireCA
         static readonly int FuelId = Shader.PropertyToID("_FireCA_Fuel");
         static readonly int NormalId = Shader.PropertyToID("_FireCA_Normal");
         static readonly int SlopeId = Shader.PropertyToID("_FireCA_Slope");
+        static readonly int PredictionMaskId = Shader.PropertyToID("_FireCA_PredictionMask");
+        static readonly int TreatmentId = Shader.PropertyToID("_FireCA_Treatment");
         static readonly int ColorMapId = Shader.PropertyToID("_FireCA_ColorMap");
         static readonly int FuelPaletteId = Shader.PropertyToID("_FireCA_FuelPalette");
         static readonly int GridParamsId = Shader.PropertyToID("_FireCA_GridParams");
@@ -115,6 +117,8 @@ namespace FireCA
             Shader.SetGlobalTexture(FuelId, registry.Get(SimTextures.Fuel));
             Shader.SetGlobalTexture(NormalId, registry.Get(SimTextures.Normal));
             Shader.SetGlobalTexture(SlopeId, registry.Get(SimTextures.Slope));
+            Shader.SetGlobalTexture(PredictionMaskId, registry.Get(SimTextures.PredictionMask));
+            Shader.SetGlobalTexture(TreatmentId, registry.Get(SimTextures.Treatment));
             Shader.SetGlobalVector(GridParamsId,
                 new Vector4(grid.FireCells, GridSpec.FireCellSizeM, 1f / grid.ExtentM, 0f));
             Apply();

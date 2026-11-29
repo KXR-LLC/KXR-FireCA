@@ -104,6 +104,13 @@ The behavior pass is the compute kernel that writes Spread A and Spread B. The b
 | `m10`, `m100`, `mLive` | Uniforms from the Weather Model | fraction |
 | Slope gradient | Slope | rise over run |
 | Wind at 6.1 m | Surface Wind, bilinear sample | m/s |
+| Fireline type, breach mark, retardant ratio, water ratio | Treatment, while the Treatment is not empty | code, mark, ratio, ratio |
+
+The behavior pass applies the Treatment before the equations (`07-suppression-spotting.md`, "Treatment").
+
+1. For an intact Fireline cell, the behavior pass writes zero to Spread A and Spread B.
+2. For a cell with retardant or water, the behavior pass moves `m1`, `m10`, and `m100` toward the moisture of extinction of the dead fuel by the coverage. With a coverage of 1, each of the three values is the moisture of extinction.
+3. While the Treatment is empty, the behavior pass and the arrival pass do not read the Treatment.
 
 ### Midflame wind
 
@@ -226,7 +233,7 @@ The requirements below apply to the arrival pass.
 
 1. The arrival pass must use the harmonic mean of the source rate and the destination rate, as the pseudocode shows.
 2. The arrival pass must use the 3D surface distance between cell centers.
-3. `pathIsBurnable` must return false when a cell between the source and the destination is not burnable. For an offset of (2, 0), the cell between is (1, 0). For an offset of (2, 2), the cell between is (1, 1). For an offset of (2, 1), the cells between are (1, 0) and (1, 1), and both must be burnable.
+3. `pathIsBurnable` must return false when a cell between the source and the destination is not burnable. An intact Fireline cell is not burnable, in `burnable(c)` and in `pathIsBurnable`. For an offset of (2, 0), the cell between is (1, 0). For an offset of (2, 2), the cell between is (1, 1). For an offset of (2, 1), the cells between are (1, 0) and (1, 1), and both must be burnable.
 4. A cell that ignited more than `sourceHoldS` seconds ago must not ignite a neighbor. The default value of `sourceHoldS` is 1800.
 5. The arrival pass must never change the Arrival Time of a cell that is already ignited.
 6. The arrival pass must skip a cell when the Active Mask of the block of the cell is 0.
@@ -251,7 +258,7 @@ The Active Mask limits the arrival pass and the behavior pass to the blocks near
 
 1. At the `hour` of each entry in `ignitions`, set the Arrival Time of every burnable cell in the circle to the Sim Clock value.
 2. When the user clicks the terrain with the ignite tool, set the Arrival Time of every burnable cell within 6 m of the hit point to the Sim Clock value.
-3. Do not ignite a cell that is already ignited.
+3. Do not ignite a cell that is already ignited. Do not ignite an intact Fireline cell.
 4. After an ignition, update the Active Mask before the next Fire step.
 
 ### Cell state
@@ -288,6 +295,16 @@ HeatFlux   = IR_kW * (overlap + smolder)
 3. After the heat flux pass, the Spread Solver must write Heat Flux Coarse as the mean of the Heat Flux over each 16 x 16 block.
 
 **Note:** The Spread Solver samples the reaction intensity at the current time, not at the time of ignition. The difference is small because the fuel moisture changes slowly.
+
+## Breach Pass
+
+The breach pass is the compute kernel that lets a Fireline cell or a retardant cell fail under long flames. `07-suppression-spotting.md`, "Breach", holds the rule and the hold limits. Decision D40 in `decisions.md` holds the design.
+
+1. The breach pass runs after the heat flux pass in each Fire step, on the active blocks. The Spread Solver does not dispatch the pass while the Treatment is empty.
+2. For a cell with an intact Fireline or with retardant, the pass reads the 8 neighbors. For each flaming neighbor, the flame length toward the cell is the head flame length of the neighbor times the ratio of the rate toward the cell to the head rate, to the power 0.46.
+3. The pass sets the breach mark of a Fireline cell when the largest flame length is above the hold limit of the line: 1.2 m for a hand line and 2.4 m for a dozer line.
+4. The pass sets the retardant ratio of a cell to 0 when the largest flame length is above 2.4 m.
+5. A breached Fireline cell burns with the fuel code of the Fuel texture.
 
 ## Reference Model and Tests
 

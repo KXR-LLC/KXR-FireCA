@@ -1,0 +1,172 @@
+// The GPU work of the Resource update (docs/07-suppression-spotting.md): Fireline cells, Drops, the decay of water,
+// and the fire near each ground Resource.
+#pragma kernel WriteCellsKernel
+#pragma kernel DropKernel
+#pragma kernel WaterDecayKernel
+#pragma kernel SenseKernel
+#pragma kernel CountKernel
+
+#include "FireCACommon.hlsl"
+
+int _FireGridSize;          // Fire Grid cells per side
+float _FireCellSize;        // m
+float _Now;                 // fire time, s
+
+// R: Fireline type, G: breach mark, B: retardant ratio, A: water ratio.
+RWTexture2D<float4> _TreatmentOut;
+Texture2D<float4> _TreatmentRead;
+Texture2D<float> _Fuel;
+Texture2D<float> _ArrivalRead;
+Texture2D<float4> _SpreadBRead;
+
+// ---- Fireline cells ----
+
+int _CellCount;
+StructuredBuffer<int4> _Cells;          // x, y: the cell. z: 1 for a hand line, 2 for a dozer line
+
+[numthreads(64, 1, 1)]
+void WriteCellsKernel(uint3 id : SV_DispatchThreadID)
+{
+    if ((int)id.x >= _CellCount)
+        return;
+    int4 cell = _Cells[id.x];
+    if (cell.x < 0 || cell.y < 0 || cell.x >= _FireGridSize || cell.y >= _FireGridSize)
+        return;
+    float4 treatment = _TreatmentOut[cell.xy];
+    // A dozer line over a hand line stays a dozer line.
+    treatment.r = max(treatment.r, cell.z / 255.0);
+    _TreatmentOut[cell.xy] = treatment;
+}
+
+// ---- Drops ----
+
+float4 _DropLine;           // start X, start Z (m), unit direction X, Z
+float4 _DropSize;           // x: length (m), y: width (m), z: coverage level, w: 1 for water, 0 for retardant
+int2 _DropOrigin;           // first cell of the dispatched region
+float4 _RequiredCoverage[16];   // x: the coverage level that the fuel code of the index needs
+
+// Adds the coverage ratio of one Drop to each cell of the swath. The ratio is the coverage level of the Drop over the
+// level that the fuel code of the cell needs, and the sum does not exceed 1.
+[numthreads(8, 8, 1)]
+void DropKernel(uint3 id : SV_DispatchThreadID)
+{
+    int2 c = _DropOrigin + int2(id.xy);
+    if (c.x < 0 || c.y < 0 || c.x >= _FireGridSize || c.y >= _FireGridSize)
+        return;
+    precise float2 p = (float2(c) + 0.5) * _FireCellSize - _DropLine.xy;
+    precise float along = dot(p, _DropLine.zw);
+    precise float across = abs(p.x * _DropLine.w - p.y * _DropLine.z);
+    if (along < 0.0 || along > _DropSize.x || across > 0.5 * _DropSize.y)
+        return;
+    uint fuel = FireCA_LoadFuelCode(_Fuel, c);
+    if (!FireCA_IsBurnable(fuel))
+        return;
+    precise float required = max(_RequiredCoverage[min(fuel, 15u)].x, 1.0);
+    precise float ratio = min(_DropSize.z / required, 1.0);
+    float4 treatment = _TreatmentOut[c];
+    if (_DropSize.w > 0.5)
+        treatment.a = saturate(treatment.a + ratio);
+    else
+        treatment.b = saturate(treatment.b + ratio);
+    _TreatmentOut[c] = treatment;
+}
+
+// ---- water decay ----
+
+float _WaterFactor;         // the share of the water that stays after one decay step
+
+// The Treatment has 8 bits per channel, so a decay step is 60 seconds of the Sim Clock (docs/decisions.md, decision D39).
+// A value that the factor does not change by one step of the 8 bits falls by one step.
+[numthreads(8, 8, 1)]
+void WaterDecayKernel(uint3 id : SV_DispatchThreadID)
+{
+    if ((int)id.x >= _FireGridSize || (int)id.y >= _FireGridSize)
+        return;
+    float4 treatment = _TreatmentOut[id.xy];
+    if (treatment.a <= 0.0)
+        return;
+    precise float steps = round(treatment.a * 255.0);
+    precise float next = round(steps * _WaterFactor);
+    if (next >= steps)
+        next = steps - 1.0;
+    treatment.a = max(next, 0.0) / 255.0;
+    _TreatmentOut[id.xy] = treatment;
+}
+
+// ---- the fire near each ground Resource ----
+
+int _SenseCount;
+float _SenseRadiusM;
+float4 _SensePoints[16];    // x, z: the position of the Resource (m)
+RWStructuredBuffer<float4> _SenseOut;   // x: 1 when a flaming cell is within the radius, y: 1 when the cell of the Resource is ignited
+
+bool Flaming(int2 cell)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.x >= _FireGridSize || cell.y >= _FireGridSize)
+        return false;
+    float arrival = _ArrivalRead[cell];
+    return arrival <= _Now && _Now - arrival < _SpreadBRead[cell].y;
+}
+
+[numthreads(16, 1, 1)]
+void SenseKernel(uint3 id : SV_DispatchThreadID)
+{
+    if ((int)id.x >= _SenseCount)
+    {
+        _SenseOut[id.x] = float4(0.0, 0.0, 0.0, 0.0);
+        return;
+    }
+    float2 position = _SensePoints[id.x].xy;
+    int2 own = int2(floor(position / _FireCellSize));
+    int reach = (int)ceil(_SenseRadiusM / _FireCellSize);
+    float near = 0.0;
+    for (int j = -reach; j <= reach; j++)
+    {
+        for (int i = -reach; i <= reach; i++)
+        {
+            int2 cell = own + int2(i, j);
+            float2 center = (float2(cell) + 0.5) * _FireCellSize;
+            if (distance(center, position) <= _SenseRadiusM && Flaming(cell))
+                near = 1.0;
+        }
+    }
+    bool inGrid = own.x >= 0 && own.y >= 0 && own.x < _FireGridSize && own.y < _FireGridSize;
+    bool ownIgnited = inGrid && _ArrivalRead[own] <= _Now;
+    // A crew that builds line stands on a Fireline cell, and that cell does not ignite. The fire then reaches the
+    // Resource when a cell next to the cell of the Resource flames (decision D39).
+    if (inGrid && !ownIgnited)
+    {
+        float4 treatment = _TreatmentRead[own];
+        if (treatment.r > 0.001 && treatment.g < 0.5)
+        {
+            for (int dj = -1; dj <= 1; dj++)
+                for (int di = -1; di <= 1; di++)
+                    if (Flaming(own + int2(di, dj)))
+                        ownIgnited = true;
+        }
+    }
+    _SenseOut[id.x] = float4(near, ownIgnited ? 1.0 : 0.0, 0.0, 0.0);
+}
+
+// ---- counts for the plan Score Card and for the tests ----
+
+// 0: hand line cells, 1: dozer line cells, 2: breached Fireline cells, 3: cells with retardant, 4: cells with water,
+// 5: breached dozer line cells.
+RWStructuredBuffer<uint> _Counts;
+
+[numthreads(8, 8, 1)]
+void CountKernel(uint3 id : SV_DispatchThreadID)
+{
+    if ((int)id.x >= _FireGridSize || (int)id.y >= _FireGridSize)
+        return;
+    float4 treatment = _TreatmentRead[id.xy];
+    if (dot(treatment, float4(1.0, 1.0, 1.0, 1.0)) <= 0.0)
+        return;
+    uint type = (uint)(treatment.r * 255.0 + 0.5);
+    if (type == 1u) InterlockedAdd(_Counts[0], 1u);
+    if (type == 2u) InterlockedAdd(_Counts[1], 1u);
+    if (type > 0u && treatment.g > 0.5) InterlockedAdd(_Counts[2], 1u);
+    if (type == 2u && treatment.g > 0.5) InterlockedAdd(_Counts[5], 1u);
+    if (treatment.b > 0.0) InterlockedAdd(_Counts[3], 1u);
+    if (treatment.a > 0.0) InterlockedAdd(_Counts[4], 1u);
+}

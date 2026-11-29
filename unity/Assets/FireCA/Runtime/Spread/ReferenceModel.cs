@@ -17,6 +17,8 @@ namespace FireCA
         public double ReactionKwM2;
         public double ResidenceS;
         public double FlameLengthM;
+        /// <summary>The wind factor, the slope factor, and the effective factor after the wind limit. No unit.</summary>
+        public double PhiW, PhiS, PhiE;
 
         /// <summary>The rate of spread at an angle from the head direction, with the ignition point at the rear focus.</summary>
         public double RateAtAngle(double thetaDeg) =>
@@ -115,6 +117,7 @@ namespace FireCA
                 ReactionKwM2 = ir * BtuFt2MinToKwM2,
                 ResidenceS = k.ResidenceMin * 60.0,
                 FlameLengthM = flameFt * FtToM,
+                PhiW = phiW, PhiS = phiS, PhiE = phiE,
             };
         }
     }

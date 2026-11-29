@@ -7,15 +7,15 @@
 // Local solar time, hours from 0 to 24.
 float FireCA_SolarHour(float startSolarHour, float simClockS)
 {
-    float h = fmod(startSolarHour + simClockS / 3600.0, 24.0);
+    precise float h = fmod(startSolarHour + simClockS / 3600.0, 24.0);
     return h < 0.0 ? h + 24.0 : h;
 }
 
 // Air temperature at referenceElevationM, deg C. The temperature peaks at 15:00 solar time.
 float FireCA_ReferenceTempC(float tempMaxC, float tempMinC, float solarHour)
 {
-    float tMean = 0.5 * (tempMaxC + tempMinC);
-    float tAmp = 0.5 * (tempMaxC - tempMinC);
+    precise float tMean = 0.5 * (tempMaxC + tempMinC);
+    precise float tAmp = 0.5 * (tempMaxC - tempMinC);
     return tMean + tAmp * cos(6.28318530718 * (solarHour - 15.0) / 24.0);
 }
 
@@ -47,7 +47,7 @@ float FireCA_RelativeHumidityPct(float vaporPressureHPa, float airTempC)
 // a: startSolarHour, weather time (s), tempMaxC, tempMinC.  b: rhMinPct, lapseRateCPerKm, referenceElevationM, unused.
 float FireCA_CellAirTempC(float4 a, float4 b, float elevationM)
 {
-    float tRef = FireCA_ReferenceTempC(a.z, a.w, FireCA_SolarHour(a.x, a.y));
+    precise float tRef = FireCA_ReferenceTempC(a.z, a.w, FireCA_SolarHour(a.x, a.y));
     return FireCA_AirTempC(tRef, b.y, elevationM, b.z);
 }
 
@@ -70,11 +70,11 @@ float FireCA_EmcPct(float H, float T)
 // Sunlight heats the fuel and dries the air at the fuel surface.
 float FireCA_FuelLevelEmc(float airTempC, float rhPct, float insolationWm2, float midflameMps)
 {
-    float taF = airTempC * 9.0 / 5.0 + 32.0;
-    float iCal = insolationWm2 / 697.8;                         // cal/cm2/min
-    float uMph = midflameMps * 2.23694;
-    float tfF = taF + iCal / (0.015 * uMph + 0.026);            // fuel-level temperature
-    float rhF = rhPct * exp(-0.033 * (tfF - taF));              // fuel-level humidity
+    precise float taF = airTempC * 9.0 / 5.0 + 32.0;
+    precise float iCal = insolationWm2 / 697.8;                         // cal/cm2/min
+    precise float uMph = midflameMps * 2.23694;
+    precise float tfF = taF + iCal / (0.015 * uMph + 0.026);            // fuel-level temperature
+    precise float rhF = rhPct * exp(-0.033 * (tfF - taF));              // fuel-level humidity
     return FireCA_EmcPct(rhF, tfF) / 100.0;
 }
 

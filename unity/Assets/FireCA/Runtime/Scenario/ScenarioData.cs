@@ -25,6 +25,24 @@ namespace FireCA
         /// <summary>Optional named points of the terrain. See docs/decisions.md, decision D3.</summary>
         public LandmarkData[] landmarks = Array.Empty<LandmarkData>();
 
+        /// <summary>Optional. The Resources of the Scenario (docs/07-suppression-spotting.md, "Scenario fields").</summary>
+        public ResourcesData resources = new ResourcesData();
+
+        /// <summary>The counts of the Resources and the times of the aircraft. The values are the defaults for a Scenario with no resources object.</summary>
+        [Serializable]
+        public sealed class ResourcesData
+        {
+            public int handCrewType1 = 1;
+            public int handCrewType2 = 2;
+            public int dozer = 1;
+            public int airTanker = 1;
+            public int helicopter = 1;
+            public float airTankerFirstDropMin = 20f;
+            public float airTankerTurnaroundMin = 45f;
+            public float helicopterFirstDropMin = 6f;
+            public float helicopterTurnaroundMin = 6f;
+        }
+
         [Serializable]
         public sealed class LandmarkData
         {

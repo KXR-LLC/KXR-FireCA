@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using UnityEngine;
@@ -105,7 +106,12 @@ namespace FireCA
         public bool WindNestEnabled
         {
             get => _windNestEnabled;
-            set { _windNestEnabled = value; if (!value && Nest != null && Nest.Active) Nest.Remove(); }
+            set
+            {
+                if (value != _windNestEnabled) Record(LessonAction.WindNestEnabled, value ? 1f : 0f);
+                _windNestEnabled = value;
+                if (!value && Nest != null && Nest.Active) Nest.Remove();
+            }
         }
         bool _windNestEnabled = true;
 
@@ -119,15 +125,269 @@ namespace FireCA
         /// </summary>
         public bool PlaceWindNest(Vector2 centerXZ)
         {
-            if (!WindNestEnabled || Nest == null || Wind == null || !Wind.Enabled || !Wind.SpunUp) return false;
-            Nest.Place(centerXZ, _windNestCellSizeM);
+            if (!PlaceWindNestNoLog(centerXZ, _windNestCellSizeM)) return false;
+            Record(LessonAction.WindNest, centerXZ.x, centerXZ.y, _windNestCellSizeM);
             return true;
+        }
+
+        bool PlaceWindNestNoLog(Vector2 centerXZ, float cellSizeM)
+        {
+            if (!WindNestEnabled || Nest == null || Wind == null || !Wind.Enabled || !Wind.SpunUp) return false;
+            Nest.Place(centerXZ, cellSizeM);
+            return true;
+        }
+
+        // The Wind Nest goes around the first ignition.
+        void PlaceWindNestAtIgnition()
+        {
+            if (WindNestEnabled && Nest != null && !Nest.Active && Spread != null && Spread.LastIgnitionXZ.HasValue)
+                PlaceWindNestNoLog(Spread.LastIgnitionXZ.Value, _windNestCellSizeM);
         }
 
         public float CouplingGain
         {
             get => _couplingGain;
-            set { _couplingGain = Mathf.Clamp(value, 0f, 2f); if (Wind != null) Wind.CouplingGain = _couplingGain; }
+            set
+            {
+                float gain = Mathf.Clamp(value, 0f, 2f);
+                if (!Mathf.Approximately(gain, _couplingGain)) Record(LessonAction.CouplingGain, gain);
+                _couplingGain = gain;
+                if (Wind != null) Wind.CouplingGain = _couplingGain;
+            }
+        }
+
+        // ---- Lesson Mode (docs/06-instruction-tools.md) ----
+
+        /// <summary>The Lesson Mode setting at the start of the scene. The tests of M1 to M11 set false.</summary>
+        public static bool StartupLessonMode = true;
+
+        /// <summary>
+        /// When true, the Step Scheduler runs the fixed schedule, so that a run is repeatable. A change of the
+        /// value resets the Scenario.
+        /// </summary>
+        public bool LessonMode
+        {
+            get => _lessonMode;
+            set
+            {
+                if (value == _lessonMode) return;
+                _lessonMode = value;
+                if (Scenario != null) ResetScenario();
+            }
+        }
+        bool _lessonMode;
+
+        /// <summary>The seed of every random value of the simulation.</summary>
+        public int LessonSeed { get; set; } = 1;
+
+        // ---- Firebrands (docs/07-suppression-spotting.md) ----
+
+        /// <summary>The Firebrands switch at the start of the scene. The tests of M1 to M13 set false.</summary>
+        public static bool StartupFirebrands = true;
+        public const float MaxFirebrandRate = 4f;
+
+        /// <summary>The Firebrands switch. The Firebrands work in Lesson Mode.</summary>
+        public bool FirebrandsEnabled
+        {
+            get => _firebrands;
+            set
+            {
+                if (value != _firebrands) Record(LessonAction.Firebrands, value ? 1f : 0f);
+                _firebrands = value;
+            }
+        }
+
+        /// <summary>The "Firebrand rate" slider: a multiplier on brandRate, from 0 to 4.</summary>
+        public float FirebrandRate
+        {
+            get => _firebrandRate;
+            set
+            {
+                float rate = Mathf.Clamp(value, 0f, MaxFirebrandRate);
+                if (!Mathf.Approximately(rate, _firebrandRate)) Record(LessonAction.FirebrandRate, rate);
+                _firebrandRate = rate;
+            }
+        }
+
+        /// <summary>Takes the Firebrand settings of a Snapshot. The call adds nothing to the Action Log.</summary>
+        public void RestoreFirebrandSettings(bool enabled, float rate)
+        {
+            _firebrands = enabled;
+            _firebrandRate = rate;
+        }
+
+        bool _firebrands, _startFirebrands = true;
+        float _firebrandRate = 1f, _startFirebrandRate = 1f;
+        /// <summary>The Action Log of the run.</summary>
+        public ActionLog Actions { get; } = new ActionLog();
+        /// <summary>True while the app applies the actions of a replay.</summary>
+        public bool Replaying => _replay != null && _replayNext < _replay.Count;
+        /// <summary>The path of the Action Log file of the last save, or null.</summary>
+        public string LastActionLogPath { get; private set; }
+        /// <summary>Raised after a restore of a Snapshot changed the state of the simulation.</summary>
+        public event Action StateRestored;
+        public void NotifyStateRestored() => StateRestored?.Invoke();
+
+        /// <summary>Takes the settings of a Snapshot. The call adds nothing to the Action Log.</summary>
+        public void RestoreSettings(float couplingGain, bool windNestEnabled, float windNestCellSizeM)
+        {
+            _couplingGain = couplingGain;
+            if (Wind != null) Wind.CouplingGain = couplingGain;
+            _windNestEnabled = windNestEnabled;
+            _windNestCellSizeM = windNestCellSizeM;
+        }
+
+        List<LessonAction> _replay;
+        int _replayNext;
+        bool _applying;
+
+        // Adds a user action to the Action Log, with the number of the next Tick.
+        void Record(string kind, float a = 0f, float b = 0f, float c = 0f, float d = 0f, float e = 0f)
+        {
+            if (!_lessonMode || _applying || Scheduler == null || Scenario == null) return;
+            Actions.Add(new LessonAction { tick = Scheduler.TickNumber, kind = kind, a = a, b = b, c = c, d = d, e = e });
+        }
+
+        // Applies one action of a replay. The action goes to the Action Log of this run with its Tick.
+        void Apply(LessonAction action)
+        {
+            _applying = true;
+            try
+            {
+                switch (action.kind)
+                {
+                    case LessonAction.Ignite: Spread.Ignite(new Vector2(action.a, action.b), action.c, Clock.Seconds); break;
+                    case LessonAction.ClearFire: ClearFire(); break;
+                    case LessonAction.ManualWeather: SetManualWeather(action.a, action.b, action.c, action.d, action.e); break;
+                    case LessonAction.ScenarioWeather: UseScenarioWeather(); break;
+                    case LessonAction.LiveMoisture: SetLiveMoisture(action.a); break;
+                    case LessonAction.CouplingGain: CouplingGain = action.a; break;
+                    case LessonAction.WindNest: PlaceWindNestNoLog(new Vector2(action.a, action.b), action.c); break;
+                    case LessonAction.WindNestEnabled: WindNestEnabled = action.a > 0.5f; break;
+                    case LessonAction.Firebrands: FirebrandsEnabled = action.a > 0.5f; break;
+                    case LessonAction.FirebrandRate: FirebrandRate = action.a; break;
+                    default:
+                        if (ApplyOtherAction == null || !ApplyOtherAction(action))
+                            Debug.LogWarning($"[FireCA] The Action Log holds an action of an unknown kind: {action.kind}.");
+                        break;
+                }
+            }
+            finally { _applying = false; }
+            Actions.Add(action);
+        }
+
+        /// <summary>Applies an action that the app does not know. The Resources set the function for the Orders.</summary>
+        public Func<LessonAction, bool> ApplyOtherAction;
+
+        /// <summary>Adds an action of another component to the Action Log, with the number of the next Tick.</summary>
+        public void RecordAction(string kind, float a = 0f, float b = 0f, float c = 0f, float d = 0f, float e = 0f) => Record(kind, a, b, c, d, e);
+
+        /// <summary>Adds an Order to the Action Log, with the number of the next Tick.</summary>
+        public void RecordAction(string kind, int resource, float[] points, float a = 0f)
+        {
+            if (!_lessonMode || _applying || Scheduler == null || Scenario == null) return;
+            Actions.Add(new LessonAction { tick = Scheduler.TickNumber, kind = kind, r = resource, p = points, a = a });
+        }
+
+        // The start of a Tick: the actions of a replay with the number of the Tick, then the Wind Nest.
+        void OnTickStart(long tick)
+        {
+            while (_replay != null && _replayNext < _replay.Count && _replay[_replayNext].tick <= tick)
+                Apply(_replay[_replayNext++]);
+            PlaceWindNestAtIgnition();
+        }
+
+        /// <summary>The Action Log of the run as a file, with the settings at Tick 0.</summary>
+        public ActionLogFile BuildActionLogFile()
+        {
+            var file = new ActionLogFile
+            {
+                scenario = Scenario != null ? Scenario.Id : "", seed = LessonSeed,
+                lessonFireSteps = Scheduler != null ? Scheduler.LessonFireSteps : StepScheduler.DefaultLessonFireSteps,
+                couplingGain = _startCouplingGain, windNestEnabled = _startWindNestEnabled, windNestCellSizeM = _startWindNestCellSizeM,
+                advectionSharpness = _advectionSharpness, vorticityConfinement = _vorticityConfinement,
+                firebrands = _startFirebrands, firebrandRate = _startFirebrandRate,
+            };
+            file.actions.AddRange(Actions.Actions);
+            return file;
+        }
+
+        float _startCouplingGain = 1f, _startWindNestCellSizeM = WindNest.DefaultCellSizeM;
+        bool _startWindNestEnabled = true;
+
+        /// <summary>Saves the Action Log to a JSON file in the ActionLogs folder. Returns the path.</summary>
+        public string SaveActionLog(string path = null)
+        {
+            if (Scenario == null) return null;
+            path ??= Path.Combine(ActionLog.Folder, $"{Scenario.Id}-{DateTime.Now:yyyyMMdd-HHmmss}.json");
+            ActionLog.Save(BuildActionLogFile(), path);
+            LastActionLogPath = path;
+            return path;
+        }
+
+        /// <summary>Resets the Scenario in Lesson Mode and replays an Action Log from Tick 0.</summary>
+        public bool ReplayActionLog(ActionLogFile file)
+        {
+            if (file == null || Scenario == null) return false;
+            _applying = true;
+            LessonSeed = file.seed;
+            _couplingGain = file.couplingGain;
+            _windNestEnabled = file.windNestEnabled;
+            _windNestCellSizeM = WindNest.SnapCellSize(file.windNestCellSizeM);
+            _advectionSharpness = file.advectionSharpness;
+            _vorticityConfinement = file.vorticityConfinement;
+            _firebrands = file.firebrands;
+            _firebrandRate = Mathf.Clamp(file.firebrandRate, 0f, MaxFirebrandRate);
+            _lessonMode = true;
+            _applying = false;
+            bool loaded = !string.IsNullOrEmpty(file.scenario) && file.scenario != Scenario.Id && Scenario.Folder != null
+                ? LoadScenario(file.scenario)
+                : ResetScenario();
+            if (!loaded) return false;
+            Scheduler.LessonFireSteps = Mathf.Max(1, file.lessonFireSteps);
+            _replay = new List<LessonAction>(file.actions);
+            _replay.Sort((x, y) => x.tick.CompareTo(y.tick));
+            _replayNext = 0;
+            return true;
+        }
+
+        public bool ReplayActionLog(string path) => File.Exists(path) && ReplayActionLog(ActionLog.Load(path));
+
+        // ---- weather controls ----
+
+        /// <summary>Sets the manual weather values. A manual value overrides the Scenario value.</summary>
+        public void SetManualWeather(float windSpeedMps, float windFromDeg, float tempMaxC, float tempMinC, float rhMinPct)
+        {
+            if (Weather == null) return;
+            Weather.SetManualWind(windSpeedMps, windFromDeg);
+            Weather.SetManualTemperature(tempMaxC, tempMinC);
+            Weather.SetManualRhMin(rhMinPct);
+            Record(LessonAction.ManualWeather, windSpeedMps, windFromDeg, tempMaxC, tempMinC, rhMinPct);
+            UpdateWeatherNow();
+        }
+
+        /// <summary>Removes every manual weather value.</summary>
+        public void UseScenarioWeather()
+        {
+            if (Weather == null) return;
+            Weather.RestoreScenarioWeather();
+            Record(LessonAction.ScenarioWeather);
+            UpdateWeatherNow();
+        }
+
+        public void SetLiveMoisture(float fraction)
+        {
+            if (Weather == null) return;
+            if (!Mathf.Approximately(fraction, Weather.MLive)) Record(LessonAction.LiveMoisture, fraction);
+            Weather.SetLiveMoisture(fraction);
+        }
+
+        // In Lesson Mode the Weather Model runs in a Tick only, so a manual change runs the update at once. The
+        // update is between two Ticks in the run and at the start of the same Tick in a replay.
+        void UpdateWeatherNow()
+        {
+            if (!_lessonMode || Spread == null) return;
+            if (Weather.Update(Clock.Seconds)) Spread.RunBehavior(true);
         }
         float _couplingGain = 1f;
 
@@ -135,6 +395,10 @@ namespace FireCA
         public bool IgniteToolOn { get; set; }
         /// <summary>When false, Update does not run the Step Scheduler. The PlayMode fire tests drive the solver directly.</summary>
         public bool SchedulerEnabled { get; set; } = true;
+        /// <summary>Finds the terrain point under a screen position in the Main View. The Map View sets the function.</summary>
+        public delegate bool TerrainPicker(Vector2 screenPosition, out Vector3 hit);
+        public TerrainPicker PickTerrain;
+
         /// <summary>Returns true when the pointer is over the UI.</summary>
         public Func<Vector2, bool> PointerBlocked;
 
@@ -152,6 +416,12 @@ namespace FireCA
         void Awake()
         {
             Instance = this;
+            // The benchmark of decision D25 measures the normal frame loop, so the benchmark starts with Lesson Mode
+            // off. The argument "-lessonMode 0" does the same for a normal start.
+            _lessonMode = StartupLessonMode && CommandLine.Value("-firecaBench") == null && CommandLine.Value("-lessonMode") != "0";
+            _firebrands = StartupFirebrands && CommandLine.Value("-firebrands") != "0";
+            // The default Unit System is SI at each start of the scene.
+            Units.Set(UnitSystem.SI);
             // The simulation keeps running when the window does not have the focus.
             Application.runInBackground = true;
             Overlays = new Overlays();
@@ -193,13 +463,20 @@ namespace FireCA
             {
                 Scheduler.Tick(Time.unscaledDeltaTime);
                 UpdateIgniteTool();
-                // The Wind Nest goes around the first ignition. The user moves it from the Control Panel.
-                if (WindNestEnabled && Nest != null && !Nest.Active && Spread.LastIgnitionXZ.HasValue)
-                    PlaceWindNest(Spread.LastIgnitionXZ.Value);
+                // The Wind Nest goes around the first ignition. The user moves it from the Control Panel. In Lesson
+                // Mode, the placement runs at the start of a Tick.
+                if (!_lessonMode) PlaceWindNestAtIgnition();
             }
             Overlays.BindFire(Registry, (float)Clock.Seconds, Spread.SourceHoldS);
             Overlays.BindWeather(Registry, Weather);
             Overlays.BindWind(Registry, Nest);
+        }
+
+        // Lesson Mode: the GPU finishes the compute passes of the frame before the frame draws. With no wait, two runs
+        // with the same Ticks in different frames give different wind fields (docs/decisions.md, decision D38).
+        void LateUpdate()
+        {
+            if (_lessonMode && Scenario != null && Spread != null) Spread.WaitForGpu();
         }
 
         void UpdateIgniteTool()
@@ -210,7 +487,9 @@ namespace FireCA
             if (mouse == null || camera == null || !mouse.leftButton.wasPressedThisFrame) return;
             Vector2 pointer = mouse.position.ReadValue();
             if (PointerBlocked != null && PointerBlocked(pointer)) return;
-            if (RaycastTerrain(camera.ScreenPointToRay(pointer), out Vector3 hit)) IgniteAt(hit.x, hit.z);
+            Vector3 hit;
+            bool found = PickTerrain != null ? PickTerrain(pointer, out hit) : RaycastTerrain(camera.ScreenPointToRay(pointer), out hit);
+            if (found) IgniteAt(hit.x, hit.z);
         }
 
         /// <summary>Ignites the burnable cells within 6 m of a world position, at the Sim Clock value.</summary>
@@ -218,6 +497,7 @@ namespace FireCA
         {
             if (Spread == null) return;
             Spread.Ignite(new Vector2(xM, zM), SpreadSolver.IgniteToolRadiusM, Clock.Seconds);
+            Record(LessonAction.Ignite, xM, zM, SpreadSolver.IgniteToolRadiusM);
         }
 
         /// <summary>Sets every cell to "not ignited".</summary>
@@ -225,6 +505,7 @@ namespace FireCA
         {
             Spread?.ClearFire();
             if (Wind != null && Wind.Enabled) Wind.ClearSmoke();
+            Record(LessonAction.ClearFire);
         }
 
         /// <summary>Loads the Scenario with the given identifier from StreamingAssets/Scenarios.</summary>
@@ -295,7 +576,19 @@ namespace FireCA
             }
             Spread = new SpreadSolver(spreadCompute, Registry, Weather);
             Spread.Reset();
-            Scheduler = new StepScheduler(Clock, Weather, Wind, Spread, files.Data, files.Grid);
+            Scheduler = new StepScheduler(Clock, Weather, Wind, Spread, files.Data, files.Grid)
+            {
+                LessonMode = _lessonMode, TickStart = OnTickStart, IgnitionApplied = PlaceWindNestAtIgnition,
+            };
+            // A Scenario load starts a new run: the Action Log is empty, and no replay runs.
+            Actions.Clear();
+            _replay = null;
+            _replayNext = 0;
+            _startCouplingGain = _couplingGain;
+            _startWindNestEnabled = _windNestEnabled;
+            _startWindNestCellSizeM = _windNestCellSizeM;
+            _startFirebrands = _firebrands;
+            _startFirebrandRate = _firebrandRate;
 
             // The readback waits for the GPU, so the load time includes the compute passes.
             var request = AsyncGPUReadback.Request(Registry.Get(SimTextures.GroundHeight));

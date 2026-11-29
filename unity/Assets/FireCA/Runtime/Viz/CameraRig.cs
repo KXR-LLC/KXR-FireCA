@@ -27,6 +27,25 @@ namespace FireCA
 
         public Mode CurrentMode { get; private set; } = Mode.Orbit;
         public IReadOnlyList<Preset> Presets => _presets;
+        /// <summary>
+        /// When false, the camera ignores the mouse and the movement keys. The Map View sets false while the
+        /// Map View is the Main View (docs/06-instruction-tools.md). The orbit tool still turns the camera.
+        /// </summary>
+        public bool InputEnabled { get; set; } = true;
+
+        /// <summary>Moves the look-at point to a world position (X, Z) on the terrain. The view direction and the distance stay.</summary>
+        public void SetLookAt(float xM, float zM)
+        {
+            if (_app == null || _app.Scenario == null) return;
+            float extent = _app.Scenario.Grid.ExtentM;
+            xM = Mathf.Clamp(xM, 0f, extent);
+            zM = Mathf.Clamp(zM, 0f, extent);
+            if (CurrentMode == Mode.Fly) { CurrentMode = Mode.Orbit; ModeChanged?.Invoke(); }
+            _target = new Vector3(xM, _app.SampleElevation(xM, zM), zM);
+            PlaceOrbit();
+            KeepAboveTerrain();
+        }
+
         /// <summary>Returns true when the pointer is over the UI. The camera then ignores a new drag.</summary>
         public Func<Vector2, bool> PointerBlocked;
         public event Action ModeChanged;
@@ -177,13 +196,14 @@ namespace FireCA
             var keyboard = Keyboard.current;
             if (_app == null || _app.Scenario == null) return;
             if (AutoOrbit) AdvanceAutoOrbit();
-            if (mouse == null || keyboard == null)
+            if (mouse == null || keyboard == null || !InputEnabled)
             {
                 if (AutoOrbit) { PlaceOrbit(); KeepAboveTerrain(); }
                 return;
             }
 
-            if (keyboard.tabKey.wasPressedThisFrame) ToggleMode();
+            // The Tab key exchanges the Main View and the Inset, so the F key switches the camera mode (decision D36).
+            if (keyboard.fKey.wasPressedThisFrame) ToggleMode();
             if (keyboard.digit1Key.wasPressedThisFrame) ApplyPreset(0);
             if (keyboard.digit2Key.wasPressedThisFrame) ApplyPreset(1);
             if (keyboard.digit3Key.wasPressedThisFrame) ApplyPreset(2);

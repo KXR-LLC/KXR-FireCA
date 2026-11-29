@@ -65,27 +65,27 @@ void InsolationKernel(uint3 id : SV_DispatchThreadID)
     if ((int)id.x >= _FireGridSize || (int)id.y >= _FireGridSize)
         return;
     int2 c = int2(id.xy);
-    float dni = FireCA_DirectNormalIrradiance(_SunDirection.y);
-    float2 nxz = _Normal[c];
-    float3 normal = float3(nxz.x, sqrt(saturate(1.0 - dot(nxz, nxz))), nxz.y);
-    float facing = max(0.0, dot(normal, _SunDirection));
-    float result = 0.0;
+    precise float dni = FireCA_DirectNormalIrradiance(_SunDirection.y);
+    precise float2 nxz = _Normal[c];
+    precise float3 normal = float3(nxz.x, sqrt(saturate(1.0 - dot(nxz, nxz))), nxz.y);
+    precise float facing = max(0.0, dot(normal, _SunDirection));
+    precise float result = 0.0;
     if (dni > 0.0 && facing > 0.0)
     {
-        float extent = _FireGridSize * _FireCellSize;
-        float3 origin = float3((c.x + 0.5) * _FireCellSize, _Elevation[c], (c.y + 0.5) * _FireCellSize);
-        float shadow = 1.0;
-        float t = 0.0;
-        float stepLength = _ShadowStepStart;
+        precise float extent = _FireGridSize * _FireCellSize;
+        precise float3 origin = float3((c.x + 0.5) * _FireCellSize, _Elevation[c], (c.y + 0.5) * _FireCellSize);
+        precise float shadow = 1.0;
+        precise float t = 0.0;
+        precise float stepLength = _ShadowStepStart;
         for (int k = 0; k < _ShadowSteps; k++)
         {
             t += stepLength;
             stepLength *= _ShadowStepGrowth;
-            float3 p = origin + _SunDirection * t;
+            precise float3 p = origin + _SunDirection * t;
             // No terrain is above the ray past the highest elevation or outside the Fire Grid.
             if (p.y > _MaxElevation || p.x < 0.0 || p.z < 0.0 || p.x > extent || p.z > extent)
                 break;
-            float ground = _Elevation.SampleLevel(fireca_linear_clamp_sampler, p.xz / extent, 0);
+            precise float ground = _Elevation.SampleLevel(fireca_linear_clamp_sampler, p.xz / extent, 0);
             if (ground > p.y)
             {
                 shadow = 0.0;
@@ -104,16 +104,16 @@ void MoistureKernel(uint3 id : SV_DispatchThreadID)
     if ((int)id.x >= _FireGridSize || (int)id.y >= _FireGridSize)
         return;
     int2 c = int2(id.xy);
-    float elevation = _Elevation[c];
-    float airTempC = FireCA_CellAirTempC(_WeatherA, _WeatherB, elevation);
-    float rhPct = FireCA_CellRelativeHumidityPct(_WeatherA, _WeatherB, elevation);
+    precise float elevation = _Elevation[c];
+    precise float airTempC = FireCA_CellAirTempC(_WeatherA, _WeatherB, elevation);
+    precise float rhPct = FireCA_CellRelativeHumidityPct(_WeatherA, _WeatherB, elevation);
 
-    float extent = _FireGridSize * _FireCellSize;
-    float2 uv = (float2(c) + 0.5) * _FireCellSize / extent;
-    float midflame = _MoistureWindFactor * length(_SurfaceWind.SampleLevel(fireca_linear_clamp_sampler, uv, 0));
+    precise float extent = _FireGridSize * _FireCellSize;
+    precise float2 uv = (float2(c) + 0.5) * _FireCellSize / extent;
+    precise float midflame = _MoistureWindFactor * length(_SurfaceWind.SampleLevel(fireca_linear_clamp_sampler, uv, 0));
 
-    float emc = FireCA_FuelLevelEmc(airTempC, rhPct, _InsolationRead[c], midflame);
-    float m1 = _Moisture1hOut[c];
+    precise float emc = FireCA_FuelLevelEmc(airTempC, rhPct, _InsolationRead[c], midflame);
+    precise float m1 = _Moisture1hOut[c];
     m1 += (emc - m1) * (1.0 - exp(-_DtWeather / 3600.0));
     _Moisture1hOut[c] = clamp(m1, _MoistureMin, _MoistureMax);
 }
@@ -126,7 +126,7 @@ void SurfaceHeatingKernel(uint3 id : SV_DispatchThreadID)
     if ((int)id.x >= _FootprintSizeX || (int)id.y >= _FootprintSizeZ)
         return;
     int2 origin = int2(id.xy) * _BlockSize;
-    float sum = 0.0;
+    precise float sum = 0.0;
     for (int j = 0; j < _BlockSize; j++)
     {
         for (int i = 0; i < _BlockSize; i++)

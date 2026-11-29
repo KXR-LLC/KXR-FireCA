@@ -639,3 +639,306 @@ The fire changes with the Wind Nest. In a run of 4 simulated hours on `south-can
 - The Control Panel has no keyboard shortcut.
 - The Tool Bar and the Control Panel have a fixed size in the reference resolution of 1920 x 1080. A window narrower than 1300 pixels can put the Control Panel under the Stats HUD.
 - The orbit tool does not avoid a ridge between the camera and the look-at point. The camera stays above the terrain.
+
+## D36: The Map View, the measurement tools, and the prediction tool (M10)
+
+**Question.** Milestone M10 of `08-milestones-m10-m14.md` adds the Map View, the Unit System, the Annotations, the measurement tools, and the prediction tool. `06-instruction-tools.md` leaves the points below open, and one acceptance criterion cannot pass as written. How does M10 work?
+
+**Answer.**
+
+1. The Map Shader (`MapView.shader`) draws layers 1 to 7 and layer 10 in one pass, from the simulation textures. The UI draws layer 11 (the Annotations) and layer 12 (the map furniture) over the result, with the vector painter of UI Toolkit and with text elements. A shader cannot draw text, and the labels must follow the typeface and the Unit System.
+2. The Overlay code of the terrain shader is now one function, `FireCA_ApplyOverlay`, in `FireCATerrain.hlsl`. The terrain shader and the Map Shader call it, so each Overlay has one definition.
+3. While the Map View is the Main View, the 3D camera draws into the rectangle of the Inset through its viewport rectangle. The camera renders at the resolution of the Inset, and the app needs no second render of the scene. The Map View has a hole at the place of the Inset. With the Inset hidden, the 3D camera draws a square of 64 pixels under the Map View.
+4. The Tab key exchanges the Main View and the Inset, as `06-instruction-tools.md` requires. The Tab key switched the camera mode before (decision D35). The F key switches the camera mode now.
+5. The zoom of the Map View is a number of meters per screen pixel. The smallest zoom fits the Scenario to the screen height, and the largest zoom is 2 m per pixel. A Scenario that is smaller than the screen at 2 m per pixel has one zoom.
+6. The fire perimeter line is 2 pixels on the fire side of the border and 1 pixel on the other side, with a dark edge of 1 pixel on each side. The shader tests 8 points at each distance.
+7. The spacing of the wind arrows is 256 m at the smallest zoom. At a larger zoom the spacing is 256 m divided by a power of 2, and the arrows are never closer on the screen than at the smallest zoom. The lowest spacing is 32 m.
+8. The Prediction Mask is a new Fire Grid texture in the texture registry, R8_UNorm, 16.8 MB at 4096 cells. `Annotations.compute` writes the mask of one Prediction with the even-odd rule and counts the cell sets of the scoring with atomic adds. The app keeps the shape of each Prediction and writes the mask again for each scoring.
+9. The Step Scheduler has a pause time, `PauseAtSeconds`. The Sim Clock does not pass the pause time, so the Sim Clock pauses at the target time exactly. The prediction tool scores each Prediction of that target time and opens the Score Card. With "Pause at target time" off, the tool scores the Prediction when the Sim Clock passes the target time, and the Score Card opens with no pause.
+10. Criterion 7 of M10 cannot pass as written. The criterion asks for the area of the circle test fire within 2 percent of the area of the circle. The Spread Solver spreads in 16 directions (`02-fire-spread.md`), so the test fire has 16 sides, and a shape with 16 corners on a circle has 97.45 percent of the area of the circle. The Fire size tool reports 1.618 ha, the count of ignited cells is 1.618 ha, and the circle has 1.661 ha: a difference of 2.6 percent. The tool is correct, and the difference is a property of the Spread Solver. The test asserts three limits: the tool against the count of ignited cells within 0.1 percent, the tool against the shape with 16 sides within 2 percent, and the tool against the circle within 4 percent, which is the limit of the circle test of M1. The user must decide if this answer closes criterion 7.
+11. Criterion 1 of M10 compares the coordinate readout at the screen position of a cell with the world position of the cell. The test uses the exact screen position, and it also checks that the Map Shader draws a new fire at that position within 1.5 pixels. A mouse pointer is at a whole pixel, so the readout under the pointer can differ from the cell by half a pixel: 3.8 m at the smallest zoom of `south-canyon` on a screen of 1080 pixels.
+12. The Presentation scale divides the reference resolution of the UI panel. The app uses a copy of the panel settings at run time, so the setting does not change the asset.
+13. In US fire units, a distance under 1 chain reads in feet, a distance under 1 mile reads in chains, and a longer distance reads in miles. The sliders of the Control Panel stay in SI: the Unit System is for readouts.
+14. A new Scenario removes every Annotation. A reset of the same Scenario removes the Predictions and keeps the Measurements. The user can delete a Prediction at any time. The user cannot move a corner of a Prediction after the Sim Clock passes its creation time by more than 60 seconds, or after the scoring.
+15. The Annotations group lists the newest 8 Annotations, so the Tools tab does not scroll.
+16. The 3D view draws each visible Measurement with a line renderer and an unlit material. The line is 2 m above the terrain, and its width grows with the distance of the camera.
+17. A double click on the Map View moves the look-at point of the 3D camera only while no tool is active, because the Path tool and the Polygon tool end a shape with a double click.
+18. While the Map View is the Main View, the legend shows the Map Overlay.
+19. The "Ghost Run" switch of the Map group has no effect before M12 builds layer 8.
+
+**Reason.** A map that reads the simulation textures costs a fraction of a second render of the scene and shows the fire under the smoke and the Vegetation. A viewport rectangle for the 3D camera gives the Inset its own resolution with no render texture. UI Toolkit draws lines and text at the pixel grid of the screen, so the Annotations stay sharp at each zoom.
+
+**Results.** The 49 EditMode tests and the 64 PlayMode tests pass. Thirteen of the PlayMode tests are the tests of M10 in `MapMilestoneTests.cs`. The table gives the measured value of each criterion.
+
+| Criterion | Measured |
+|---|---|
+| 1. Position | The fire is at the expected pixel within 0.00, 0.00, and 0.30 pixels at 7.59, 3.89, and 2.00 m per pixel. The readout equals the cell position. |
+| 2. Perimeter line | 3 pixels wide at 8 m per pixel and at 2 m per pixel |
+| 3. Exchange | The swap button, the Tab key, and a click on the Inset each exchange the views. The 3D camera has the pixel size of the Inset. |
+| 4. Distance | 1000.00 m horizontal, 1044.03 m on the surface, 300.00 m up, 30.00 percent |
+| 5. Rectangle | 10.000 ha and 1300 m |
+| 6. Polygon | 12.566 ha |
+| 7. Fire size | 1.618 ha against 1.618 ha of ignited cells and 1.661 ha of the circle. See answer 10. |
+| 8. Score | 100.0, 0.0, and 50.00 |
+| 9. No credit for old fire | The two scores are equal |
+| 10. Pause | The Sim Clock paused at 600.000 s with a target time of 600.000 s, and the Score Card opened |
+| 11. Units | 1000 m reads "49.7 chains", and 10.0 ha reads "24.7 acres" |
+| 12. Cost | The Map Shader takes 0.13 ms at the smallest zoom and 0.05 ms at the largest zoom, at 2560 x 1440 in the Editor |
+| 13. Regression | The 51 PlayMode tests of M1 to M9 pass |
+
+The benchmark of the Windows player at 2560 x 1440 on one RTX 5090 runs on `synthetic-canyon-01` with the Map View in the Inset. The frame rates of M5 hold: 321 to 361 frames/s with the Sim Clock paused, 154 frames/s at 60x, and 74 frames/s at 240x. With the Map View as the Main View and the 3D view in the Inset, the frame rate is 544 frames/s with the Sim Clock paused and 437 frames/s at 60x. The texture memory is 1426 MB, up from 1410 MB, for the Prediction Mask.
+
+**Open points.**
+
+- Criterion 7 of M10 needs a decision of the user (answer 10).
+- The tests draw each Annotation through the functions of the tools. One test draws a Distance with mouse events. The other tools are not tested with mouse events.
+- The measurement tools and the prediction tool have no keyboard shortcuts.
+- The Score Card and the options of the prediction tool have a fixed place. With the Control Panel open, the Control Panel covers the options of the prediction tool.
+- The Map View does not draw the Wind Nest box.
+- The 3D view does not draw the Predictions.
+
+## D37: The Probe, the Probe Panel, and the Graph Panel (M11)
+
+**Question.** Milestone M11 of `08-milestones-m10-m14.md` adds the Probe, the Probe Panel, the Graph Panel, and the CSV export. `06-instruction-tools.md` leaves the points below open. How does M11 work?
+
+**Answer.**
+
+1. One kernel, `ProbeKernel` in `Probes.compute`, copies the values of the cells of all four Probes to a buffer of 16 entries. The app reads the buffer with one `AsyncGPUReadback` per update, so four Probes need one readback and not four. The kernel reads the Surface Wind with the sample of the behavior pass, so the Probe has the wind that the behavior pass used.
+2. The air temperature and the relative humidity of a cell are not in a texture. The Probe computes both on the CPU with `WeatherEquations`, from the weather inputs and the elevation of the cell, as the Air temperature Overlay does.
+3. `ProbeModel.Compute` makes the readouts. The head rate of spread, the flame length, the no-wind rate, and the reaction intensity come from Spread A and Spread B. The Reference Model gives the wind factor, the slope factor, and its own head rate. `FireBehavior` has three new fields for the factors: `PhiW`, `PhiS`, and `PhiE`.
+4. The spread budget bar has the no-wind rate of Spread B, and the rate above it is shared between the wind part and the slope part in the ratio of `phiW` to `phiS`. The three parts sum to the head rate of Spread A by this rule.
+5. The behavior pass runs on the full Fire Grid once per second of real time (decision D12), and the Surface Wind changes in each Wind step. A cell outside the active blocks can hold a Spread A value that is up to 1 second older than the wind, and the Probe Panel would then show "model mismatch" for a correct model. With at least one Probe, the Step Scheduler runs the full behavior pass four times per second, and the Probes read their values in a frame with a full behavior pass. The full behavior pass takes 0.33 ms, so the cost is 1 ms per second. With no Probe, the Step Scheduler runs as before.
+6. A cell is "sun" when its insolation is above 200 W/m2, and "shade" at or below it. `07-suppression-spotting.md` uses the same limit for the fuel temperature.
+7. The aspect is the direction that the slope faces: the upslope direction plus 180 degrees. A slope under 0.5 percent reads "flat".
+8. The fire behavior class limits are 1.2 m, 2.4 m, and 3.4 m. A flame length of exactly 3.4 m is in the class High.
+9. The Treatment readout shows "none" until M13 builds the Treatment.
+10. A Probe records a sample at its placement and one sample each 60 seconds of the Sim Clock after it. A sample takes the newest values of the Probe. The values are at most 0.25 seconds of real time old, which is 250 seconds of the Sim Clock at a time scale of 1000.
+11. The head rate of spread of a sample is the Spread A value, in m/s. The CSV file is in SI units for each Unit System, with the header `time_s,clock,air_temp_c,rh_pct,m1_pct,insolation_w_m2,wind_speed_m_s,wind_from_deg,head_ros_m_s,flame_length_m`. A file has the name `probe-<letter>-<Scenario>-<date and time>.csv`.
+12. A strip chart draws one point per 2 pixels, so a history of 2880 samples costs the same as a short one. The Graph Panel repaints at most four times per second. The time span of the charts ends at the Sim Clock value.
+13. A pin in the 3D view is a UI element at the screen position of the cell. A test from the camera to the cell hides a pin behind a ridge. The test runs four times per second.
+14. The Delete key removes the selected Probe when no Annotation is selected. A Scenario load removes every Probe.
+15. The Graph Panel sits to the right of the Probe Panel, and the options of the prediction tool move to the right of the Probe Panel while the Probe Panel is on show.
+
+**Reason.** One readback of a small buffer has a fixed cost for any count of Probes and keeps the values of one update from one moment. A check of the Reference Model against Spread A in the running app shows the class the same equations that the tests use, and a wrong value on screen cannot pass without notice.
+
+**Results.** The 49 EditMode tests and the 72 PlayMode tests pass. Eight of the PlayMode tests are the tests of M11 in `ProbeMilestoneTests.cs`. The table gives the measured value of each criterion.
+
+| Criterion | Measured |
+|---|---|
+| 1. Values | Each value of 20 cells of `south-canyon` equals the texture value |
+| 2. Model match | The largest difference between the Reference Model and Spread A is 0.0001 percent. The Probe Panel shows no "model mismatch" text. |
+| 3. Budget | The parts sum to the head rate. The slope part is 0 on flat ground, and the wind part is 0 with no wind. |
+| 4. Class | 1.0 m, 2.0 m, 3.0 m, and 4.0 m give Low, Moderate, High, and Extreme |
+| 5. Not burnable | A Probe on fuel code 99 shows "does not burn: fuel code 99 (Barren)" |
+| 6. Samples | 121 samples at a Sim Clock value of 7202 s |
+| 7. Export | One header line and 121 lines, and each value equals its sample |
+| 8. Cost | 0.030 ms per frame for four Probes with 2880 samples each and the Graph Panel open |
+| 9. Regression | The 64 PlayMode tests of M1 to M10 pass |
+
+The benchmark of the Windows player has no Probe, and its values do not change: 352 to 357 frames/s with the Sim Clock paused from the Overview preset and the Chute preset, 156 frames/s at 60x, and 74 frames/s at 240x.
+
+**Open points.**
+
+- At a time scale above about 240, the values of a sample are older than one sample interval (answer 10).
+- The cost of criterion 8 is the CPU time of the Probes, the Probe Panel, and the Graph Panel code. The value does not hold the time that UI Toolkit takes to draw the panels.
+- The Probe Panel is 340 units wide and about 760 units high. With a Presentation scale above 1.25 on a screen of 1080 pixels, the Probe Panel does not fit the screen height.
+- A pin in the 3D view does not hide behind Vegetation or smoke.
+- The Graph Panel covers the legend of the Overlay while both are on show.
+
+## D38: Lesson Mode, the Action Log, the Snapshots, and the Ghost Run (M12)
+
+**Question.** Milestone M12 of `08-milestones-m10-m14.md` adds the fixed schedule, the seeded random function, the Action Log, the Snapshots, the Ghost Run, and the Baseline Run. The first run of criterion 1 failed: two runs of 2 hours on `south-canyon` gave 1.62 ha and 1.36 ha. What makes a run repeat, and how does M12 work?
+
+**Answer.**
+
+1. The cause of the failed repeat was the Wind Solver, not the fixed schedule. The wind field differed between two runs after the spin-up, before the first Tick. Three tests found the cause.
+   - 300 Wind steps in one frame gave the same wind field on each run, to the last bit.
+   - The same 300 Wind steps over 50 frames gave a different wind field on each run. The difference stayed with the Vegetation, the Wind Particles, the smoke, the Inset, and the camera off.
+   - With a wait for the GPU after each Wind step, the wind field was the same for 1, 2, 6, 17, and 300 Wind steps per frame, and the same as in the first test. A flush of the command buffer with no wait did not help.
+2. In Lesson Mode, the app waits for the GPU once per frame, after the Ticks and the user actions of the frame and before the frame draws (`FireCAApp.LateUpdate`, `SpreadSolver.WaitForGpu`). The wait is one readback of a buffer of 4 bytes. The cause of the difference with no wait is not known: no kernel reads and writes one texture in one pass, and each kernel writes every cell. The compute passes of one frame interact with the frame that follows when the GPU has not finished them.
+3. A second effect showed in the same search. The kernel that fills the wind field gave results that differed in the last bit of a float between two calls with the same inputs. Each local float variable of the simulation kernels now has the HLSL keyword `precise`, in `Wind.compute`, `Spread.compute`, `Weather.compute`, `DerivedLayers.compute`, `Rothermel.hlsl`, and `Weather.hlsl`. With the keyword, the difference did not come back. The script `precise.py` of the work session made the change: 208 declarations.
+4. The fixed schedule is in `StepScheduler.RunTick`, as `06-instruction-tools.md` gives it. The Sim Clock is the Tick number times `dtWind`. A frame runs a Tick when the time debt of the frame reaches `dtWind`, up to 4 Ticks. A frame that spends the budget drops the rest of its time.
+5. A Fire step of Lesson Mode is `SpreadSolver.StepFixed`. The step warning count rises when the newest largest rate of spread times the step size is over 2 m. The largest rate comes from an asynchronous readback, so the count is for the Stats HUD and is not part of the state.
+6. The behavior pass on the full Fire Grid still runs once per second of real time in Lesson Mode, for the Overlays and the Probes. The pass does not change the fire: each Fire step computes the behavior of the active blocks again, and the fire reads no other block.
+7. A user action applies at once and goes to the Action Log with the number of the next Tick. No Tick runs between the action and the next Tick, so a replay that applies the action at the start of that Tick gives the same state. The app has one function per action: `IgniteAt`, `ClearFire`, `SetManualWeather`, `UseScenarioWeather`, `SetLiveMoisture`, `CouplingGain`, `PlaceWindNest`, and `WindNestEnabled`.
+8. The app places the Wind Nest around the first ignition at the start of a Tick, so the placement is the same in each run. The placement by the app is not in the Action Log. A move by the user is.
+9. In Lesson Mode, a change of a manual weather value runs the Weather Model update at once. The Control Panel then shows the new value while the Sim Clock is paused.
+10. The Action Log file is JSON, in the folder `ActionLogs` under `Application.persistentDataPath`. The file holds the Scenario, the seed, the settings at Tick 0, and the actions. "Replay Action Log" replays the file of the last save.
+11. The seeded random function is the hash "lowbias32" over the seed, the Tick, an index, and a stream number, with 24 bits in the result. `FireCARandom.hlsl` and `LessonRandom` in `ActionLog.cs` give the same values. No kernel of M12 uses a random value. The random values of the Wind Particles and of the turbulence in the display are not part of the simulation and do not use the seed.
+12. The seed control is a slider from 1 to 999, because the UI has no text field (decision D35).
+13. A Snapshot is a set of GPU copies of the state textures: Arrival Time, Heat Flux, Moisture 1h, Insolation, Heat Flux Coarse, Surface Heating, Surface Wind, Active Mask, Block Stats, Velocity, Smoke, and Pressure, and Velocity, Smoke, Pressure, and Surface Wind of a placed Wind Nest. Spread A, Spread B, and Turbulence are not in a Snapshot: a restore computes them again from the restored textures. A Snapshot also holds the CPU state of the Weather Model, the Wind Solver, the Spread Solver, and the Step Scheduler, the fire coupling gain, the Wind Nest settings, and the count of actions in the Action Log.
+14. A restore places the Wind Nest at the box of the Snapshot when the box differs, then copies the textures. A restore cuts the Action Log at the Tick of the Snapshot.
+15. The app takes a Snapshot in Lesson Mode only, while the Sim Clock is paused and after the spin-up. A Scenario load removes every Snapshot and every Ghost Run.
+16. Before a restore, the Snapshots group shows "Keep the present run as a Ghost Run?" with the buttons "Keep", "Do not keep", and "Cancel". When the app holds 3 Ghost Runs, a new Ghost Run replaces the oldest one that is not the Baseline Run.
+17. The Baseline Run is a Ghost Run with a mark. "Run Baseline" restores the selected Snapshot, runs 30 Ticks per frame to the end time, keeps the Arrival Time, and restores the Snapshot again. The end time is the time of the Snapshot plus the value of a slider from 0.5 h to 12 h.
+18. Layer 8 of the Map Shader draws the outline of each visible Ghost Run at the Sim Clock time: a dashed line about 2.5 pixels wide in the Dim text color.
+19. The Step Scheduler has a second pause time, `StopAtSeconds`, for the tests and for the plan Score Card of M13. The Sim Clock pauses at the lower of the two pause times.
+20. The PlayMode tests of M1 to M11 run with Lesson Mode off: the class `TestDefaults` sets `FireCAApp.StartupLessonMode` to false for the test run. The benchmark starts with Lesson Mode off and measures Lesson Mode in its own section. The argument `-lessonMode 0` starts the player with Lesson Mode off.
+21. With Lesson Mode on, the Probes still ask for 4 behavior passes on the full Fire Grid per second (decision D37).
+
+**Reason.** A lesson needs the same fire each time, and the fire feeds the wind, so a difference in the last bit of one wind value grows into a different fire within an hour. The repeat therefore needs the same bits in every step, and the two changes of answers 2 and 3 give them. A user action that applies at once keeps the app responsive while the Sim Clock is paused, and the stamp with the next Tick keeps the replay exact.
+
+**Results.** The 49 EditMode tests and the 87 PlayMode tests pass. Eleven of the PlayMode tests are the tests of M12 in `LessonMilestoneTests.cs`. The table gives the measured value of each criterion.
+
+| Criterion | Measured |
+|---|---|
+| 1. Repeat | 3592 and 3592 ignited cells after 2 hours on `south-canyon`, with 0 cells in a different state. One run had no frame rate limit and a time scale of 300, and one run had 30 frames per second and a time scale of 60. |
+| 2. Restore | 13,729 and 13,729 ignited cells, with 0 cells in a different state |
+| 3. Replay | 14,202 and 14,202 ignited cells, with 0 cells in a different state, for three manual ignitions and one change of the background wind |
+| 4. Seed | The seeds 1 and 7 give the same fire. The random function gives the same 4096 values in HLSL and in C#. |
+| 5. Physics | 224.1 ha in Lesson Mode and 224.4 ha in the normal mode after 2 hours on `synthetic-canyon-01`: a difference of 0.13 percent |
+| 6. Warning | 0 step warnings for fuel 1 with no wind. 80 step warnings in 80 Fire steps for fuel 3 with a head rate of 5.04 m/s. |
+| 7. Speed | A restore takes 5 ms. The Stats HUD shows the memory of each Snapshot. |
+| 8. Memory | A Snapshot of `south-canyon` with a Wind Nest uses 437 MB. Four Snapshots use 1747 MB next to 1741 MB of simulation textures, on a GPU with 32 GB. |
+| 9. Ghost | The outline is within 1.9 m of the perimeter of the stored Arrival Time at 300 s and at 700 s, on a map with 2 m per pixel |
+| 10. Baseline | After "Run Baseline", the Sim Clock, the Tick number, and each cell equal the Snapshot. A run from the Snapshot gives the fire of the Baseline Run. |
+| 11. Time scale | Achieved 240 at a requested 240 in the Windows player, and 239 in the Editor |
+| 12. Regression | The 76 PlayMode tests of M1 to M11 pass with Lesson Mode off |
+
+The benchmark of the Windows player at 2560 x 1440 on one RTX 5090 runs on `synthetic-canyon-01`. The values of the normal mode do not change with the `precise` keyword: 322 to 359 frames/s with the Sim Clock paused, 156 frames/s at 60x, 71 frames/s at 240x, and a Wind step of 5.77 ms. In Lesson Mode at 240x the frame rate is 36 frames/s, against 71 frames/s in the normal mode, with no step warning.
+
+During the first regression run of M12, the Unity Editor stopped with a GPU device error (`DXGI_ERROR_DEVICE_HUNG`) in a test of M6 that sends 600 Wind steps in one frame. The Editor session had run GPU tests for some hours. The test passed alone in a new Editor session, and a second regression run passed. The first start of the new Windows player stopped inside the Unity player before the scene loaded, and the second start ran the benchmark to the end. Neither fault came back, and neither has a known cause.
+
+**Open points.**
+
+- The cause of the different wind fields with no wait for the GPU is not known (answer 2). The wait is a fix by test, not by proof. A new GPU driver or a new Unity version needs the repeat test again.
+- The normal mode does not wait for the GPU and is not repeatable. This was true before M12.
+- The wait makes the CPU idle while the GPU runs the Ticks of the frame. The frame rate in Lesson Mode is lower than in the normal mode at the same time scale.
+- A Snapshot during a replay does not hold the position in the replay. A restore then stops the replay.
+- The advection sharpness and the vorticity confinement are not actions of the Action Log. The Action Log file holds their values at the save.
+- The seed has no effect before M14 builds the Firebrands.
+- Two different GPU models can give different fires, as `06-instruction-tools.md` states.
+
+## D39: The Treatment, the Resources, and the Orders (M13)
+
+**Question.** Milestone M13 of `08-milestones-m10-m14.md` adds the Treatment, the Resources, the Orders, the Resource Panel, and the plan Score Card. `07-suppression-spotting.md` leaves some points open. How does M13 work?
+
+**Answer.**
+
+1. The Treatment is a Fire Grid texture of 4 channels with 8 bits each, as `07-suppression-spotting.md` gives it. The Spread Solver reads the Treatment only while the switch `TreatmentOn` is on. The Resource update turns the switch on with the first Fireline cell or the first Drop, and "Clear Treatment" turns the switch off. The switch is the shader keyword `FIRECA_TREATMENT` of `Spread.compute`. The variant with no keyword has no code for the Treatment. A first version with a branch on a uniform gave a behavior pass of 0.34 ms to 0.35 ms in three runs, over the limit of criterion 15.
+2. The file `Suppression.compute` has five kernels: one writes Fireline cells, one adds a Drop, one decays the water, one reads the fire near each ground Resource, and one counts the cells for the Score Card.
+3. Each value that `07-suppression-spotting.md` marks as an Assumption is a field of the asset `SuppressionSettings.asset`. The published tables (production rates, required coverage) are constants in `SuppressionTables`.
+4. Water decays in steps of 60 s of the Sim Clock (30 Ticks), by `exp(-60 / waterLifeS)` per step. A step per Tick does not work with 8 bits: a factor of 0.9989 rounds back to the old value for each ratio under 0.45. Thirty steps from 255 give 94, a ratio of 0.369.
+5. The dozer table has an "Up" row and a "Down" row for each fuel group. A dozer uses the "Down" row only while the elevation falls along the build direction. On flat ground a dozer uses the "Up" row: criterion 4 states 1458 m in 1 hour, which is 72.5 chains per hour.
+6. A Resource marks a Fireline cell when the Resource enters the cell. The built length of an Order is the distance along the line. Between two marked cells that share only a corner, the Resource update marks one more cell, so each cell of the line shares an edge with the next cell. A dozer marks a second cell at the side of the cell: the next cell on Z for a line that runs more along X, and the next cell on X for the other lines.
+7. The Resource update reads the fire near each ground Resource with one synchronous readback of 16 values per Tick. The result belongs to the Tick, so a replay gives the same stops.
+8. A crew that builds line stands on a Fireline cell, and an intact Fireline cell does not ignite. A Resource is therefore overrun when its cell ignites, or when its cell is an intact Fireline cell and one of the 8 cells around it flames.
+9. A crew with a Burn out Order does not stop for fire and is not overrun while the crew burns out, and for `burnoutGraceS` (300 s, an assumption of this decision) after its last Burnout step. Without the rule, the fire that the crew sets stops the crew at its first step.
+10. A Burnout ignites the cells within `burnoutRadiusM` of each point that the crew passes in the Tick. The Burnout does not ignite an intact Fireline cell.
+11. A ground Resource does not enter water. Water ends the Order, and the Resource Panel shows the note "Blocked by water". On other ground that does not burn (rock, a road), a Resource with a Build Fireline Order moves at the travel rate, because the production tables have no rate for such a cell.
+12. A Drop lands at the larger of two times: the time of the Order plus the first drop time, and the time of the last Drop of the aircraft plus the turnaround time. The swath starts at the first point of the Order and runs along the direction to the second point. The length comes from the capacity, the drop efficiency, the coverage level, and the swath width.
+13. The Resources work in Lesson Mode only. In the normal mode the Resource Panel shows a note, and no Order runs. The Resource update runs at the end of each Tick, after the Fire steps of the Tick.
+14. An Order goes to the Action Log with its Resource, its points, and its coverage level. A placement and a cancel also go to the Action Log.
+15. A Snapshot holds the Treatment and the state of each Resource with its queue of Orders. A Ghost Run keeps the Score Card values of its run.
+16. The estimate of a Build Fireline Order walks the line in steps of 2 m with the rates of the tables, from the present position of the Resource or from the end of its last Order. The estimate reads the Fuel and the Elevation only.
+17. The damping function of `Rothermel.hlsl` returns 0 for a moisture ratio of 0.999999 or more. The polynomial of the Rothermel model is 0 at a ratio of 1. In 32-bit floats the moisture weights and the polynomial leave a value near 1e-7 there, which gave a head rate of 8e-9 m/s in a cell with full retardant. The change does not move a Reference Case: the EditMode tests and the PlayMode tests of M2 pass.
+18. With a coverage of 1, the behavior pass sets `m1`, `m10`, and `m100` to the moisture of extinction with no interpolation.
+19. The colors are new in the palette: Fireline `#A0703C`, retardant `#D8453A`, and water `#3F8FD8`. The Map Shader draws them in layer 9. The Terrain Shader draws a Fireline as bare soil and tints retardant and water.
+20. The prediction tool of the Tool Bar lost its text. With the five Order tools, the Tool Bar did not fit next to the Stats HUD at a width of 1920.
+21. `Suppression.BuildLineNow` writes a Fireline at once with no Resource. The test of criterion 1 uses the function.
+
+**Reason.** The spec asks for realistic time, so each rate comes from the published tables and each open value is a named tunable. The rules of answers 8, 9, and 11 close gaps that show only when a Resource works next to its own line or its own fire.
+
+**Results.** The table gives the measured value of each criterion, from `ResourceMilestoneTests.cs`. Each test runs in Lesson Mode with no Firebrands, on a flat plane of 512 cells with the Wind Solver off.
+
+| Criterion | Measured |
+|---|---|
+| 1. Hand line holds | 4.72 ha burned in 2 hours, 248 burned cells within 6 m of the line, 0 cells past the line |
+| 2. Hand crew rates | 191.1 m for the Type 1 crew in fuel 1, and 84.5 m for the Type 2 crew in fuel 5 |
+| 3. Travel | 770 s on flat ground, and 1742 s on a slope of 30 percent |
+| 4. Dozer rate | 1458.5 m in 1 hour. The line is 2 cells wide. |
+| 5. Dozer limit | The dozer does not move on a slope of 60 percent, and the Resource Panel shows "Too steep" |
+| 6. Swath | 244 m by 22 m. The coverage ratio is 1.00 in fuel 10 and 0.67 in fuel 4. |
+| 7. Retardant stops spread | A head rate of 0 in each of 5368 cells with a ratio of 1. 12,008 cells burned south of the swath, and 0 north of it. |
+| 8. Water decay | 1.00 at the landing, and 0.369 after 1800 s |
+| 9. Turnaround | The Drops landed at 60 s and at 360 s, with a turnaround time of 300 s |
+| 10. Burnout | 200 m in 308 s. The 288 cells within 3 m of the line ignited as the crew passed. |
+| 11. Stop | The crew stopped for a fire at 22 m and went on when the fire was out. The second crew shows "Overrun" and built no more line. |
+| 12. Estimate | The tool shows 11,940 s, and the crew took 11,940 s |
+| 13. Score | 0.87 ha with the plan, 2.82 ha in the Baseline Run, and 1.95 ha saved (69 percent) |
+| 14. Replay | 2454 ignited cells in each run, with 0 cells in a different state, and the same Score Card values |
+| 15. Cost | Behavior pass 0.32 ms, 0.33 ms, and 0.36 ms in three runs of the benchmark (mean 0.34 ms), against 0.31 ms at M5. Arrival pass 0.27 ms, 0.32 ms, and 0.30 ms (mean 0.30 ms), against 0.33 ms at M5. |
+| 16. Regression | The 87 PlayMode tests of M1 to M12 and the 49 EditMode tests pass |
+
+The benchmark of the Windows player at 2560 x 1440 on one RTX 5090 runs on `synthetic-canyon-01`. The Wind step is 5.71 ms, and the frame rate at 240x in the normal mode is 72 frames/s. In Lesson Mode at 240x the frame rate is 30 to 33 frames/s, against 36 frames/s at M12, with an achieved time scale of 240.
+
+**Open points.**
+
+- The behavior pass of criterion 15 is at the limit. The limit is 0.341 ms, the mean of three runs is 0.337 ms, and one run gave 0.36 ms. The benchmarks of M5 to M12 gave 0.29 ms to 0.38 ms for the same pass with no change to the kernel, so the spread of the measurement is as large as the margin of the criterion.
+- The full regression ran before the change to the shader keyword. After the change, the tests of M2, M11, M12, and M13 ran again and pass (43 tests).
+- The frame rate of Lesson Mode at 240x fell by about 4 frames/s from M12. The cause is not measured.
+- The Resources do not work in the normal mode (answer 13).
+- The Score Card rows "Fireline breached" and "Spot Fires" show 0 until M14.
+- A Resource moves in a straight line and does not plan a route around water or steep ground.
+- The 3D view draws a ground Resource as a pin with a label, with no model.
+
+## D40: The breach rule and the Firebrands (M14)
+
+**Question.** Milestone M14 of `08-milestones-m10-m14.md` adds the breach pass and the Firebrands. `07-suppression-spotting.md` gives the equations and leaves the data layout and some rules open. How does M14 work?
+
+**Answer.**
+
+1. The breach pass is the kernel `BreachKernel` of `Spread.compute`. The Spread Solver dispatches it after the heat flux pass of each Fire step, on the active blocks, and only while the Treatment holds a value. The three hold limits are fields of `SuppressionSettings.asset`.
+2. The flame length toward a cell uses the rate of spread of the flaming neighbor in the direction of the cell. A cell with a flaming neighbor on its upwind side therefore sees the head flame length, also at the flank of the fire. A line along the wind direction sees the flank flame length.
+3. A cell that holds a Fireline and retardant gets both checks: the breach mark from the limit of the line, and a retardant ratio of 0 from the limit of the retardant.
+4. The Score Card counts 2 m of breached line for each breached hand line cell and for each two breached dozer line cells.
+5. The Firebrands are in a buffer with a fixed count of slots (`brandCapacity`, 131,072), with 48 bytes per slot. A slot with a life of 0 is free. The file `Firebrands.compute` has the kernels, and the component `Firebrands` runs them at the end of each Tick, after the Resource update: the flight and the landings, then the count of the new Spot Fires, then the launches.
+6. A launch takes the next slot of a ring. The ring position is the count of launches. A launch that finds a Firebrand in its slot is a skipped launch. The buffer is then full, or nearly full, because a Firebrand lives for at most `lifeMaxS`.
+7. The random index of a launch is the cell index, and the random index of a Firebrand in flight is an id from the hash of the seed, the Tick, and the cell. The slot number is not an input, so the order in which the GPU threads take slots does not change the run.
+8. Two Firebrands can ignite one cell in one Tick. Both write the same Arrival Time. A table with 16,384 entries holds the largest id of the Firebrands that ignite the cells of one hash value in the Tick, and only the Firebrand with that id counts and logs the Spot Fire. The count of Spot Fires is then the same in each run.
+9. A Spot Fire sets both copies of the Arrival Time to the Sim Clock value at the end of the Tick, and sets the Active Mask of the block and of the 8 blocks around it.
+10. With the Wind Solver off, the air moves with `background(h)`, and the wind at 6.1 m is the Surface Wind at the position of the Firebrand. The tests of M14 set a uniform Surface Wind, so the Firebrands and the fire use the same wind.
+11. The firebrand update runs in Lesson Mode only, because only Lesson Mode has Ticks. The Resources have the same limit (decision D39). With the Firebrands switch off, or with no fire, the Firebrands in flight go out.
+12. The Firebrands switch and the "Firebrand rate" slider are actions of the Action Log. The Action Log file holds their values at Tick 0. A Snapshot holds the Firebrand buffer, the counts, the log of the Spot Fires, and the two settings, as a copy in CPU memory.
+13. The Stats HUD and the rings of the Map View read the counts and the log of the Spot Fires four times per second with an asynchronous readback. The log holds the first 4096 Spot Fires of a run.
+14. The switch is on at startup. The class `TestDefaults` sets `FireCAApp.StartupFirebrands` to false for the test run, so the tests of M1 to M13 run with the switch off. The argument `-firebrands 0` starts the player with the switch off.
+15. The update can write each landing to a landing log (`Firebrands.LogLandings`). The tests and the report of criterion 14 use the log. The log is off in a normal run.
+16. The probability of ignition is in `Firebrands.hlsl` and in `FirebrandModel` (C#). The 1-h moisture of the landing cell includes the Treatment, with the same equations as the behavior pass.
+
+**Reason.** A buffer with fixed slots needs no append counter and no readback in the Tick, and every random value depends only on the seed, the Tick, and the launch cell. The run therefore repeats, which the Lesson Mode tools need.
+
+**Check of the probability of ignition.** `07-suppression-spotting.md` asks for a check of the table against the Probability of Ignition table of NWCG PMS 437 before M14 closes. The check is not done. The NWCG site refused the page to the tools of the work session (HTTP 403), and the PDF copies of the Fire Behavior Field Reference Guide did not load. The equations give the 18 values of the table in `07-suppression-spotting.md` within 0.005. A person must compare the table with PMS 437.
+
+**Results.** The table gives the measured value of each criterion, from `BreachFirebrandMilestoneTests.cs`. Each test runs in Lesson Mode on a flat plane of 512 cells with the Wind Solver off.
+
+| Criterion | Measured |
+|---|---|
+| 1. Head fire breaches a hand line | Fuel 1 at 3 m/s, head flame 1.65 m: 179 breached cells, and 66,118 burned cells east of the line |
+| 2. Flank fire does not | Flank flame 0.49 m: 0 breached cells in the line north of the ignition after 1 hour, and 0 burned cells north of it |
+| 3. Dozer line holds | The fire reached 319 cells at the line. 0 breached cells, and 0 burned cells east of the line. |
+| 4. Dozer line fails | Fuel 3 at 2 m/s, head flame 3.47 m: 370 breached cells (370 m of line), and 52,571 burned cells east of the line |
+| 5. Probability | The largest difference from the 18 table values is 0.0048, in C# and in HLSL |
+| 6. Spot Fire over a line | Fuel 10 at 4 m/s with a rate of 4: 0 breached cells, 3 Spot Fires east of the dozer line, the first at 1712 s |
+| 7. Downwind | 42 of 42 landings are east of the launch cell |
+| 8. Wind speed | Mean flight distance 4.1 m at 2 m/s, 13.5 m at 4 m/s, and 46.0 m at 8 m/s |
+| 9. Retardant | 35 Spot Fires from 2000 landings on a retardant ratio of 1 (0.018), against 890 from 2000 landings on fuel 10 with no Treatment (0.445) |
+| 10. Seed | The seed 1 gives 6 Spot Fires in the same 6 cells in two runs, with 1261 ignited cells in each. The seed 7 gives 11 Spot Fires in other cells. |
+| 11. Full buffer | A buffer of 256 Firebrands: 12,411 launches, 7948 skipped, 202 in flight, no value that is not finite. The Stats HUD shows the count of skipped Firebrands. |
+| 12. Cost | Firebrand update 0.04 ms, and breach pass 0.03 ms per Fire step. One Tick has 4 Fire steps, so one Tick costs 0.16 ms. Measured in the Windows player on `synthetic-canyon-01` with 122 ha burned and 1030 active blocks. |
+| 13. Switch | The 102 PlayMode tests of M1 to M13 pass with the Firebrands switch off, and the 49 EditMode tests pass |
+| 14. Report | See the table below |
+
+A retardant swath in fuel 3 at 2 m/s lost 1507 of its 1793 cells to the head fire, and the fire burned east of the swath. A run with Firebrands from a Snapshot gave the same 8 Spot Fire cells as the first run, with 0 cells in a different state, and the replay of the Action Log gave the same 8 cells.
+
+The table below is the report of criterion 14: the flight distance of the Firebrands in fuel 10 on flat ground, with the Wind Solver off. The test states `brandMinFlameM` as 0.5 m and `brandRate` as 0.02, so that each run has enough landings. Neither value changes the flight.
+
+| Midflame wind | Head flame | Landings in 30 min | Median | 95th percentile | Largest |
+|---|---|---|---|---|---|
+| 2 m/s | 1.38 m | 1030 | 4.0 m | 7.2 m | 7.5 m |
+| 4 m/s | 2.11 m | 11,859 | 13.5 m | 23.8 m | 26.0 m |
+| 8 m/s | 3.29 m | 22,648 | 43.7 m | 84.0 m | 88.8 m |
+
+**Note:** The distances are short. With the Wind Solver off, the air has no updraft, so a Firebrand starts at 1 to 6 flame lengths and falls at 6 m/s. A Firebrand is in the air for 1 s to 3 s. With the Wind Solver on, the plume of the fire can lift a Firebrand, and the test report does not cover that case. A person with fire experience must judge the distances, as `08-milestones-m10-m14.md` states.
+
+The benchmark of the Windows player at 2560 x 1440 on one RTX 5090 gives a behavior pass of 0.29 ms to 0.33 ms and an arrival pass of 0.30 ms to 0.31 ms in three runs. In Lesson Mode at 240x the frame rate is 43 to 46 frames/s with the Firebrands switch on, with an achieved time scale of 240.
+
+**Open points.**
+
+- The check of the probability of ignition table against NWCG PMS 437 is not done (see above).
+- Criterion 12 names `south-canyon` with 139 hectares burned. The benchmark of `south-canyon` burns 0.5 ha in its 45 minutes, so the cost comes from `synthetic-canyon-01` with 122 ha. The cost depends on the count of active blocks and on the size of the Firebrand buffer, not on the Scenario.
+- The flight distances are short with the default values (criterion 14). On `south-canyon` with a background wind of 14 m/s, a run gave 4231 landings and 2204 Spot Fires in 2.5 hours, most of them a few cells ahead of the fire front.
+- A Firebrand is in the air for a few seconds of the Sim Clock, so the streaks of the 3D view show for a short time at a time scale of 1 and do not show at a large time scale.
+- The firebrand update does not run in the normal mode (answer 11).
+- When the Firebrand buffer is full, the choice of the skipped launches depends on the order of the GPU threads. A run that fills the buffer is not repeatable.
+- The table of answer 8 gives one count to two Spot Fires of one Tick whose cells have the same hash value. The count is then 1 too low, and both cells still ignite.
+- The Editor stopped once more with the GPU device error of decision D38 (`DXGI_ERROR_DEVICE_HUNG`), in the same test of M6, during the regression run of M14 after some hours of GPU tests. The test passed in a new Editor session. The first start of each new player build still stops before the scene loads, and the second start runs.

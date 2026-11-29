@@ -63,6 +63,35 @@ The measurements of the frame rate ran after 45 simulated minutes of fire, with 
 
 **Note:** The benchmark times each compute pass with a wall clock. The benchmark waits for the GPU, runs the pass 40 times, and waits for the GPU again. The Smoke Pass value is the frame time with the smoke on minus the frame time with the smoke off.
 
+The table below gives the measured costs of milestone M10, from the standalone player on 2026-11-29 and from the PlayMode tests (decision D36 in `decisions.md`).
+
+| Value | Measured |
+|---|---|
+| Map Shader at 2560 x 1440, smallest zoom | 0.13 ms |
+| Map Shader at 2560 x 1440, largest zoom | 0.05 ms |
+| Frame rate with the Map View as the Main View, Sim Clock paused | 544 frames per second |
+| Frame rate with the Map View as the Main View, at 60x | 437 frames per second |
+| Frame rate at 60x with the Map View in the Inset | 154 frames per second |
+| Prediction Mask | 16.8 MB |
+| Texture memory | 1426 MB |
+| Four Probes with the Graph Panel open (M11, decision D37) | 0.03 ms per frame |
+| Full behavior passes per second with a Probe | 4, at 0.33 ms each |
+| Lesson Mode at 240x (M12, decision D38): achieved time scale | 240 |
+| Lesson Mode at 240x: frame rate | 36 frames per second, against 71 in the normal mode |
+| Wind step with the `precise` keyword | 5.77 ms |
+| Snapshot of `south-canyon` with a Wind Nest | 437 MB |
+| Restore of a Snapshot | 5 ms |
+| Behavior pass with an empty Treatment (M13, decision D39), three runs | 0.32 ms, 0.33 ms, 0.36 ms |
+| Arrival pass with an empty Treatment, three runs | 0.27 ms, 0.32 ms, 0.30 ms |
+| Lesson Mode at 240x with the Resource update | 30 to 33 frames per second |
+| Treatment | 64 MB |
+| Texture memory with the Treatment | 1490 MB |
+| Firebrand update (M14, decision D40), with 122 ha burned | 0.04 ms per Tick |
+| Breach pass, with 122 ha burned and 1030 active blocks | 0.03 ms per Fire step |
+| Firebrand update and breach pass of one Tick (4 Fire steps) | 0.16 ms |
+| Firebrand buffers | 10.6 MB |
+| Lesson Mode at 240x with the Firebrands switch on | 43 to 46 frames per second |
+
 **Note:** At a requested time scale of 1000x, the Wind step budget of 4 limits the achieved time scale to about 320x in the editor. The Stats HUD shows both values.
 
 ## Tuning Ladder

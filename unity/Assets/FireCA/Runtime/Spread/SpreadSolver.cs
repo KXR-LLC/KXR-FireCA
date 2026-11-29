@@ -42,7 +42,19 @@ namespace FireCA
         readonly GridSpec _grid;
         readonly ComputeBuffer _fuelBuffer, _reduceBuffer, _countBuffer;
         readonly int _heatFluxCoarse;
-        readonly int _behavior, _arrival, _heatFlux, _blockStats, _activeMask, _reduce, _ignite, _clear, _countNonFinite;
+        readonly int _behavior, _arrival, _heatFlux, _blockStats, _activeMask, _reduce, _ignite, _clear, _countNonFinite, _clearTreatment, _breach;
+
+        /// <summary>
+        /// True when the Treatment holds a Fireline, retardant, or water. While false, no kernel reads the Treatment,
+        /// so an empty Treatment costs nothing (docs/07-suppression-spotting.md).
+        /// </summary>
+        public bool TreatmentOn;
+        /// <summary>The strength of full retardant coverage and of full water coverage, from 0 to 1.</summary>
+        public float RetardantStrength = 1f, WaterStrength = 1f;
+        /// <summary>The hold limits of the breach pass: a hand line, a dozer line, and retardant, m of flame length.</summary>
+        public Vector3 HoldLimitsM = new Vector3(1.2f, 2.4f, 2.4f);
+        /// <summary>False turns the breach pass off. The tests of M13 have no breach pass.</summary>
+        public bool BreachEnabled = true;
 
         bool _hasIgnition;
         int _ignitionSerial;
@@ -101,6 +113,8 @@ namespace FireCA
             _ignite = _cs.FindKernel("IgniteKernel");
             _clear = _cs.FindKernel("ClearKernel");
             _countNonFinite = _cs.FindKernel("CountNonFiniteKernel");
+            _clearTreatment = _cs.FindKernel("ClearTreatmentKernel");
+            _breach = _cs.FindKernel("BreachKernel");
         }
 
         int CellGroups => _grid.FireCells / GridSpec.BlockSize;
@@ -122,6 +136,20 @@ namespace FireCA
             _cs.SetFloat(M100Id, _weather.M100);
             _cs.SetFloat(MLiveId, _weather.MLive);
             _cs.SetInt(FullGridId, fullGrid ? 1 : 0);
+            if (TreatmentOn) _cs.EnableKeyword("FIRECA_TREATMENT");
+            else _cs.DisableKeyword("FIRECA_TREATMENT");
+            _cs.SetFloat("_RetardantStrength", RetardantStrength);
+            _cs.SetFloat("_WaterStrength", WaterStrength);
+            _cs.SetVector("_HoldLimits", HoldLimitsM);
+        }
+
+        /// <summary>Sets every channel of the Treatment to 0.</summary>
+        public void ClearTreatment()
+        {
+            _cs.SetTexture(_clearTreatment, "_TreatmentOut", _registry.Get(SimTextures.Treatment));
+            _cs.Dispatch(_clearTreatment, CellGroups, CellGroups, 1);
+            TreatmentOn = false;
+            RunBehavior(true);
         }
 
         /// <summary>Clears the fire, runs the behavior pass on the full Fire Grid, and sets the fire time to zero.</summary>
@@ -129,8 +157,9 @@ namespace FireCA
         {
             FireTime = 0.0;
             StepCount = 0;
+            StepWarnings = 0;
             ClearFire();
-            RunBehavior(true);
+            ClearTreatment();
         }
 
         /// <summary>Sets the fire time. The Step Scheduler calls this while no cell burns.</summary>
@@ -146,6 +175,7 @@ namespace FireCA
             _cs.SetTexture(_behavior, "_Moisture1h", _registry.Get(SimTextures.Moisture1h));
             _cs.SetTexture(_behavior, "_SurfaceWind", _registry.Get(SimTextures.SurfaceWind));
             _cs.SetTexture(_behavior, "_ActiveMaskRead", _registry.Get(SimTextures.ActiveMask));
+            _cs.SetTexture(_behavior, "_Treatment", _registry.Get(SimTextures.Treatment));
             _cs.SetTexture(_behavior, "_SpreadAOut", _registry.Get(SimTextures.SpreadA));
             _cs.SetTexture(_behavior, "_SpreadBOut", _registry.Get(SimTextures.SpreadB));
             _cs.Dispatch(_behavior, CellGroups, CellGroups, 1);
@@ -158,17 +188,48 @@ namespace FireCA
             return Mathf.Clamp(dt, MinDtS, MaxDtS) * StepScale;
         }
 
+        /// <summary>
+        /// Runs one Fire step of a fixed size. Lesson Mode uses this: the size does not come from the largest rate
+        /// of spread (docs/06-instruction-tools.md, "Fixed schedule"). With no fire, the fire time still advances.
+        /// </summary>
+        public void StepFixed(float dt)
+        {
+            if (!_hasIgnition)
+            {
+                FireTime += dt;
+                return;
+            }
+            // The largest rate of spread is the newest value that is available. The count is for the Stats HUD.
+            if (RMax * dt > GridSpec.FireCellSizeM) StepWarnings++;
+            Step(dt, true);
+        }
+
+        /// <summary>
+        /// Waits until the GPU has run every compute pass that the app has sent. Lesson Mode calls this once per
+        /// frame: without the wait, the result of the Wind steps depends on the frame in which they run
+        /// (docs/decisions.md, decision D38).
+        /// </summary>
+        public void WaitForGpu()
+        {
+            if (_disposed) return;
+            AsyncGPUReadback.Request(_countBuffer).WaitForCompletion();
+        }
+
+        /// <summary>The count of fixed Fire steps in which a fire front could cross more than one cell.</summary>
+        public long StepWarnings { get; private set; }
+
         /// <summary>Runs one Fire step. Returns false, and runs nothing, when no cell burns.</summary>
-        public bool Step(float maxDt = float.PositiveInfinity)
+        public bool Step(float maxDt = float.PositiveInfinity, bool fixedSize = false)
         {
             if (!_hasIgnition) return false;
-            float dt = Mathf.Min(ComputeDt(), maxDt);
+            float dt = fixedSize ? maxDt : Mathf.Min(ComputeDt(), maxDt);
             if (dt <= 0f) return false;
 
             RunBehavior(false);
             SetUniforms(FireTime, dt, false);
 
             // Arrival pass: read copy to write copy, then swap.
+            _cs.SetTexture(_arrival, "_Treatment", _registry.Get(SimTextures.Treatment));
             _cs.SetTexture(_arrival, "_Fuel", _registry.Get(SimTextures.Fuel));
             _cs.SetTexture(_arrival, "_Elevation", _registry.Get(SimTextures.Elevation));
             _cs.SetTexture(_arrival, "_SpreadARead", _registry.Get(SimTextures.SpreadA));
@@ -185,6 +246,7 @@ namespace FireCA
             _cs.SetTexture(_heatFlux, "_HeatFluxOut", _registry.Get(SimTextures.HeatFlux));
             _cs.Dispatch(_heatFlux, CellGroups, CellGroups, 1);
             WriteHeatFluxCoarse(false);
+            if (TreatmentOn && BreachEnabled) RunBreach();
 
             UpdateActiveMask(false);
             FireTime += dt;
@@ -206,6 +268,25 @@ namespace FireCA
                 }
             }
         }
+
+        /// <summary>
+        /// Runs the breach pass on the active blocks: a Fireline cell or a retardant cell next to long flames fails
+        /// (docs/07-suppression-spotting.md, "Breach"). The uniforms _Now and _Dt must be set.
+        /// </summary>
+        public void RunBreach()
+        {
+            _cs.SetTexture(_breach, "_ActiveMaskRead", _registry.Get(SimTextures.ActiveMask));
+            _cs.SetTexture(_breach, "_ArrivalRead", _registry.Get(SimTextures.ArrivalTime));
+            _cs.SetTexture(_breach, "_SpreadARead", _registry.Get(SimTextures.SpreadA));
+            _cs.SetTexture(_breach, "_SpreadBRead", _registry.Get(SimTextures.SpreadB));
+            _cs.SetTexture(_breach, "_TreatmentOut", _registry.Get(SimTextures.Treatment));
+            _cs.Dispatch(_breach, CellGroups, CellGroups, 1);
+        }
+
+        /// <summary>The fuel table buffer of the Spread Solver. The firebrand update reads the moisture of extinction.</summary>
+        public ComputeBuffer FuelBuffer => _fuelBuffer;
+        /// <summary>Tells the Spread Solver that a cell is ignited by another component.</summary>
+        public void NoteIgnition() => _hasIgnition = true;
 
         // Heat Flux Coarse: the mean of the Heat Flux over each block. The Wind Solver reads the texture.
         void WriteHeatFluxCoarse(bool fullGrid)
@@ -280,10 +361,55 @@ namespace FireCA
         /// <summary>The center of the last ignition (world X, Z), or null when no ignition has run since the reset.</summary>
         public Vector2? LastIgnitionXZ { get; private set; }
 
-        /// <summary>Sets the Arrival Time of every burnable cell in the circle that is not ignited.</summary>
-        public void Ignite(Vector2 centerXZ, float radiusM, double time)
+        /// <summary>The CPU state of the Spread Solver that a Snapshot holds.</summary>
+        public struct State
         {
-            LastIgnitionXZ = centerXZ;
+            public double FireTime;
+            public long StepCount, StepWarnings;
+            public bool HasIgnition, HasLastIgnition, TreatmentOn;
+            public Vector2 LastIgnitionXZ;
+        }
+
+        public State CaptureState() => new State
+        {
+            FireTime = FireTime, StepCount = StepCount, StepWarnings = StepWarnings, HasIgnition = _hasIgnition,
+            HasLastIgnition = LastIgnitionXZ.HasValue, LastIgnitionXZ = LastIgnitionXZ ?? Vector2.zero, TreatmentOn = TreatmentOn,
+        };
+
+        /// <summary>
+        /// Takes the CPU state of a Snapshot. The caller has restored the Arrival Time, the Heat Flux, the Active
+        /// Mask, and the Block Stats. The call runs the behavior pass on the full Fire Grid and reads the statistics.
+        /// </summary>
+        public void RestoreState(in State state)
+        {
+            FireTime = state.FireTime;
+            StepCount = state.StepCount;
+            StepWarnings = state.StepWarnings;
+            _hasIgnition = state.HasIgnition;
+            LastIgnitionXZ = state.HasLastIgnition ? state.LastIgnitionXZ : (Vector2?)null;
+            TreatmentOn = state.TreatmentOn;
+            _ignitionSerial++;
+            RunBehavior(true);
+            SetUniforms(FireTime, 0f, false);
+            _cs.SetTexture(_reduce, "_BlockStatsRead", _registry.Get(SimTextures.BlockStats));
+            _cs.SetTexture(_reduce, "_ActiveMaskRead", _registry.Get(SimTextures.ActiveMask));
+            _cs.SetBuffer(_reduce, "_ReduceOut", _reduceBuffer);
+            _cs.Dispatch(_reduce, (_grid.WindCellsZ + 63) / 64, 1, 1);
+            bool had = _hasIgnition;
+            RequestStats(true);
+            _hasIgnition = had;
+        }
+
+        /// <summary>Sets the Arrival Time of every burnable cell in the circle that is not ignited.</summary>
+        public void Ignite(Vector2 centerXZ, float radiusM, double time) => Ignite(centerXZ, radiusM, time, false);
+
+        /// <summary>
+        /// Ignites a circle. With deferStats, the caller ignites several circles and then calls FinishIgnitions once:
+        /// a Burnout ignites many small circles in one Tick.
+        /// </summary>
+        public void Ignite(Vector2 centerXZ, float radiusM, double time, bool deferStats)
+        {
+            if (!deferStats) LastIgnitionXZ = centerXZ;
             float cell = GridSpec.FireCellSizeM;
             int reach = Mathf.CeilToInt(radiusM / cell) + 1;
             int ox = Mathf.FloorToInt(centerXZ.x / cell) - reach, oz = Mathf.FloorToInt(centerXZ.y / cell) - reach;
@@ -293,15 +419,36 @@ namespace FireCA
             _cs.SetVector(IgniteCircleId, new Vector4(centerXZ.x, centerXZ.y, radiusM, (float)time));
             _cs.SetInts(IgniteOriginId, ox, oz);
             _cs.SetTexture(_ignite, "_Fuel", _registry.Get(SimTextures.Fuel));
+            _cs.SetTexture(_ignite, "_Treatment", _registry.Get(SimTextures.Treatment));
             _cs.SetTexture(_ignite, "_ArrivalOut", _registry.Get(SimTextures.ArrivalTime));
             _cs.SetTexture(_ignite, "_ArrivalOutB", _registry.GetWrite(SimTextures.ArrivalTime));
             _cs.Dispatch(_ignite, (size + 7) / 8, (size + 7) / 8, 1);
+            if (!deferStats) FinishIgnitions();
+        }
 
+        /// <summary>Updates the Active Mask and reads the statistics after one or more ignitions.</summary>
+        public void FinishIgnitions()
+        {
             // The Active Mask updates before the next Fire step. The readback waits, so the next Fire step has a valid size.
+            SetUniforms(FireTime, 0f, false);
             _hasIgnition = true;
             _ignitionSerial++;
             UpdateActiveMask(true);
             RequestStats(true);
+        }
+
+        /// <summary>Reads the statistics now and waits for the result. The plan Score Card uses the burned area.</summary>
+        public void RefreshStatsNow()
+        {
+            SetUniforms(FireTime, 0f, false);
+            _cs.SetTexture(_reduce, "_BlockStatsRead", _registry.Get(SimTextures.BlockStats));
+            _cs.SetTexture(_reduce, "_ActiveMaskRead", _registry.Get(SimTextures.ActiveMask));
+            _cs.SetBuffer(_reduce, "_ReduceOut", _reduceBuffer);
+            _cs.Dispatch(_reduce, (_grid.WindCellsZ + 63) / 64, 1, 1);
+            bool had = _hasIgnition;
+            _ignitionSerial++;
+            RequestStats(true);
+            _hasIgnition = had;
         }
 
         /// <summary>Ignites the Fire Grid cell (i, j).</summary>
@@ -330,6 +477,7 @@ namespace FireCA
         public void BenchmarkArrivalAllBlocks()
         {
             SetUniforms(FireTime, 1f, true);
+            _cs.SetTexture(_arrival, "_Treatment", _registry.Get(SimTextures.Treatment));
             _cs.SetTexture(_arrival, "_Fuel", _registry.Get(SimTextures.Fuel));
             _cs.SetTexture(_arrival, "_Elevation", _registry.Get(SimTextures.Elevation));
             _cs.SetTexture(_arrival, "_SpreadARead", _registry.Get(SimTextures.SpreadA));
@@ -338,6 +486,13 @@ namespace FireCA
             _cs.SetTexture(_arrival, "_ArrivalOut", _registry.GetWrite(SimTextures.ArrivalTime));
             _cs.Dispatch(_arrival, CellGroups, CellGroups, 1);
             _cs.SetInt(FullGridId, 0);
+        }
+
+        /// <summary>Runs the breach pass on the active blocks, for the benchmark.</summary>
+        public void BenchmarkBreach()
+        {
+            SetUniforms(FireTime, 1f, false);
+            RunBreach();
         }
 
         /// <summary>Counts the pixels of a 2D texture that hold a NaN value or an infinite value.</summary>

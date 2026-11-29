@@ -19,6 +19,10 @@ namespace FireCA
         FireCAApp _app;
         CameraRig _camera;
         UIDocument _document;
+        MapView _map;
+        AnnotationTools _tools;
+        Probes _probes;
+        UiToolToggle _probeTool;
 
         VisualElement _panel, _legend;
         UiToolToggle _gear, _igniteTool, _orbitTool;
@@ -40,7 +44,17 @@ namespace FireCA
             _app = FireCAApp.Instance;
             _camera = FindFirstObjectByType<CameraRig>();
             _document = GetComponent<UIDocument>();
+            _map = FindFirstObjectByType<MapView>();
+            _tools = FindFirstObjectByType<AnnotationTools>();
+            _probes = FindFirstObjectByType<Probes>();
+            _snapshots = FindFirstObjectByType<Snapshots>();
             Build();
+            if (_snapshots != null) _snapshots.Changed += RefreshSnapshots;
+            RefreshSnapshots();
+            if (_tools != null) _tools.Changed += RefreshAnnotations;
+            if (_map != null) _map.Changed += RefreshView;
+            RefreshAnnotations();
+            RefreshView();
             if (_app != null)
             {
                 _app.ScenarioChanged += RefreshScenario;
@@ -60,6 +74,9 @@ namespace FireCA
         {
             if (_app != null) _app.ScenarioChanged -= RefreshScenario;
             if (_camera != null) _camera.ModeChanged -= RefreshMode;
+            if (_tools != null) _tools.Changed -= RefreshAnnotations;
+            if (_snapshots != null) _snapshots.Changed -= RefreshSnapshots;
+            if (_map != null) _map.Changed -= RefreshView;
         }
 
         /// <summary>True when the screen position (origin at the bottom left) is over a UI element.</summary>
@@ -110,7 +127,12 @@ namespace FireCA
             bar.Add(_gear);
             bar.Add(UiStyle.Box("fc-bar-rule"));
 
-            _igniteTool = new UiToolToggle(UiIcon.Flame, "Ignite", true, on => _app.IgniteToolOn = on) { name = "ignite-tool" };
+            _igniteTool = new UiToolToggle(UiIcon.Flame, "Ignite", true, on =>
+            {
+                if (on && _tools != null) _tools.SetTool(AnnotationTool.None);
+                if (on && _probes != null) _probes.SetToolOn(false);
+                _app.IgniteToolOn = on;
+            }) { name = "ignite-tool" };
             bar.Add(_igniteTool);
 
             var time = UiStyle.Box("fc-time");
@@ -128,6 +150,12 @@ namespace FireCA
 
             _orbitTool = new UiToolToggle(UiIcon.Orbit, "Orbit", false, on => { if (_camera != null) _camera.SetAutoOrbit(on); }) { name = "orbit-tool" };
             bar.Add(_orbitTool);
+            if (_probes != null)
+            {
+                // The Probe tool works in both views (docs/06-instruction-tools.md, "Probe").
+                _probeTool = new UiToolToggle(UiIcon.Pin, "Probe", false, on => _probes.SetToolOn(on)) { name = "probe-tool" };
+                bar.Add(_probeTool);
+            }
 
             var clock = UiStyle.Box("fc-card", "fc-clock");
             _barDay = UiStyle.Text_("", "fc-caps");
@@ -135,6 +163,101 @@ namespace FireCA
             clock.Add(_barDay);
             clock.Add(_barClock);
             bar.Add(clock);
+
+            if (_map == null) return;
+            // The view buttons and the tools of the Map View (docs/06-instruction-tools.md).
+            var gap = UiStyle.Box("fc-bar-rule");
+            gap.style.marginLeft = 12;
+            bar.Add(gap);
+            bar.Add(new UiToolButton(UiIcon.Swap, () => _map.Swap()) { name = "swap-view" });
+            _insetToggle = new UiToolToggle(UiIcon.Inset, null, false, on => _map.SetInsetVisible(on)) { name = "inset-toggle" };
+            _insetToggle.SetValueWithoutNotify(_map.InsetVisible);
+            bar.Add(_insetToggle);
+            if (_tools == null) return;
+            // The measurement group and the prediction tool are on show only while the Map View is the Main View.
+            _measureGroup = UiStyle.Box("fc-tool-group");
+            _measureGroup.name = "measure-tools";
+            _measureGroup.Add(UiStyle.Box("fc-bar-rule"));
+            AddTool(_measureGroup, AnnotationTool.Distance, UiIcon.Distance, null, "tool-distance");
+            AddTool(_measureGroup, AnnotationTool.Path, UiIcon.Path, null, "tool-path");
+            AddTool(_measureGroup, AnnotationTool.Rectangle, UiIcon.Rectangle, null, "tool-rectangle");
+            AddTool(_measureGroup, AnnotationTool.Polygon, UiIcon.Polygon, null, "tool-polygon");
+            AddTool(_measureGroup, AnnotationTool.Freehand, UiIcon.Freehand, null, "tool-freehand");
+            AddTool(_measureGroup, AnnotationTool.FireSize, UiIcon.FireSize, null, "tool-fire-size");
+            _measureGroup.Add(UiStyle.Box("fc-bar-rule"));
+            // The prediction tool has no text: the Tool Bar with the Order tools must fit next to the Stats HUD at a width of 1920.
+            AddTool(_measureGroup, AnnotationTool.Prediction, UiIcon.Predict, null, "predict-tool");
+            // The Order tools (docs/07-suppression-spotting.md, "Orders and the Resource Panel").
+            _suppression = FindFirstObjectByType<Suppression>();
+            if (_suppression != null)
+            {
+                _measureGroup.Add(UiStyle.Box("fc-bar-rule"));
+                AddOrderTool(OrderTool.Place, UiIcon.Pin, "order-place");
+                AddOrderTool(OrderTool.Move, UiIcon.OrderMove, "order-move");
+                AddOrderTool(OrderTool.Fireline, UiIcon.OrderFireline, "order-fireline");
+                AddOrderTool(OrderTool.BurnOut, UiIcon.Flame, "order-burnout");
+                AddOrderTool(OrderTool.Drop, UiIcon.OrderDrop, "order-drop");
+            }
+            bar.Add(_measureGroup);
+        }
+
+        Suppression _suppression;
+        readonly List<(OrderTool tool, UiToolToggle toggle)> _orderToggles = new List<(OrderTool, UiToolToggle)>();
+
+        void AddOrderTool(OrderTool tool, string icon, string name)
+        {
+            var toggle = new UiToolToggle(icon, null, tool == OrderTool.BurnOut, on => _suppression.Ui.SetTool(on ? tool : OrderTool.None)) { name = name };
+            _measureGroup.Add(toggle);
+            _orderToggles.Add((tool, toggle));
+        }
+
+        UiToolToggle _insetToggle;
+        VisualElement _measureGroup;
+        readonly List<(AnnotationTool tool, UiToolToggle toggle)> _toolToggles = new List<(AnnotationTool, UiToolToggle)>();
+
+        void AddTool(VisualElement group, AnnotationTool tool, string icon, string text, string name)
+        {
+            var toggle = new UiToolToggle(icon, text, false, on => _tools.SetTool(on ? tool : AnnotationTool.None)) { name = name };
+            group.Add(toggle);
+            _toolToggles.Add((tool, toggle));
+        }
+
+        // The state of the Tool Bar and of the legend after an exchange of the Main View and the Inset.
+        void RefreshView()
+        {
+            if (_map == null) return;
+            if (_measureGroup != null) _measureGroup.style.display = _map.MapIsMain ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_insetToggle != null) _insetToggle.SetValueWithoutNotify(_map.InsetVisible);
+            if (_legend != null) _legend.EnableInClassList("fc-legend--raised", _map.MapIsMain && _map.FurnitureVisible);
+            RefreshLegend();
+        }
+
+        /// <summary>The Overlay of the Main View: the Map Overlay, or the Overlay of the 3D view.</summary>
+        OverlayInfo MainOverlay => _map != null && _map.MapIsMain ? _map.MapOverlay : _app.Overlays.Selected;
+        string MainOverlayKey => (_map != null && _map.MapIsMain ? "map:" : "") + (MainOverlay != null ? MainOverlay.Name : Overlays.NoneName);
+
+        // ---- Annotations group ----
+
+        VisualElement _annotationList;
+        UiButton _scoreCardButton;
+        const int MaxAnnotationRows = 8;
+
+        void RefreshAnnotations()
+        {
+            if (_annotationList == null || _tools == null) return;
+            _annotationList.Clear();
+            IReadOnlyList<Annotation> items = _tools.Items;
+            if (items.Count == 0)
+                _annotationList.Add(UiStyle.Text_("No Annotation. The tools are on the Tool Bar while the Map View is the Main View.", "fc-help"));
+            // The list shows the newest Annotations, so the tab does not scroll.
+            int first = Mathf.Max(0, items.Count - MaxAnnotationRows);
+            if (first > 0) _annotationList.Add(UiStyle.Text_($"{first} older Annotations are not in the list.", "fc-help"));
+            for (int k = first; k < items.Count; k++)
+            {
+                Annotation a = items[k];
+                _annotationList.Add(new UiSwitch(a.Name(_app.Clock), a.Visible, on => _tools.SetVisible(a, on)) { name = "annotation-row" });
+            }
+            if (_scoreCardButton != null) _scoreCardButton.SetEnabled(_tools.HasScoreCard);
         }
 
         VisualElement StepButton(string icon, int direction)
@@ -256,6 +379,25 @@ namespace FireCA
             columns[0].Add(UiStyle.Text_("While the ignite tool is on, a left click on the terrain ignites the cells within 6 m.", "fc-help"));
             columns[0].Add(UiButton.RowOf(new UiButton("Clear Fire", () => _app.ClearFire())));
 
+            // Lesson Mode (docs/06-instruction-tools.md, "Fixed schedule")
+            Group(columns[0], "Lesson");
+            _lessonSwitch = Switch(columns[0], "Lesson Mode (a change resets the Scenario)", "lesson-mode", _app.LessonMode, on => _app.LessonMode = on);
+            Slider(columns[0], "Seed", "lesson-seed", 1f, 999f, _app.LessonSeed, Fixed0, v => _app.LessonSeed = Mathf.RoundToInt(v), 1f);
+            columns[0].Add(UiButton.RowOf(
+                new UiButton("Save Action Log", () =>
+                {
+                    string path = _app.SaveActionLog();
+                    _lessonStatus.text = path != null ? $"Saved {_app.Actions.Count} actions to {path}" : "No Scenario is loaded.";
+                }) { name = "lesson-save" },
+                new UiButton("Replay Action Log", () =>
+                {
+                    bool started = _app.LastActionLogPath != null && _app.ReplayActionLog(_app.LastActionLogPath);
+                    _lessonStatus.text = started ? "The replay runs from Tick 0. Start the Sim Clock." : "Save an Action Log first.";
+                }) { name = "lesson-replay" }));
+            _lessonStatus = UiStyle.Text_("", "fc-help");
+            _lessonStatus.name = "lesson-status";
+            columns[0].Add(_lessonStatus);
+
             // Time
             Group(columns[1], "Time");
             _clockReadout = UiStyle.Text_("", "fc-mono-bold");
@@ -289,7 +431,29 @@ namespace FireCA
             columns[1].Add(UiButton.RowOf(_modeButton));
             columns[1].Add(UiStyle.Text_(
                 "Orbit: right drag rotates, middle drag pans, wheel zooms. " +
-                "Fly: right drag looks, W A S D Q E move, Shift is fast. Tab switches the mode. Keys 1 to 4 select a preset.", "fc-help"));
+                "Fly: right drag looks, W A S D Q E move, Shift is fast. F switches the mode. Keys 1 to 4 select a preset. " +
+                "Tab exchanges the Main View and the Inset.", "fc-help"));
+
+            // Snapshots, Ghost Runs, and the Baseline Run (docs/06-instruction-tools.md, "Snapshots")
+            if (_snapshots != null)
+            {
+                Group(columns[1], "Snapshots");
+                columns[1].Add(UiButton.RowOf(new UiButton("Take Snapshot", () => { _snapshots.Take(); RefreshSnapshots(); }) { name = "snapshot-take" }));
+                _snapshotList = new VisualElement { name = "snapshot-list" };
+                columns[1].Add(_snapshotList);
+                _baselineHours = Slider(columns[1], "Baseline Run, time after the Snapshot", "baseline-hours", 0.5f, 12f, 3f, v => v.ToString("F1") + " h", null, 0.5f);
+                columns[1].Add(UiButton.RowOf(new UiButton("Run Baseline", () =>
+                {
+                    Snapshot s = SelectedSnapshot();
+                    if (s != null) _snapshots.RunBaseline(s, s.ClockS + _baselineHours.Value * 3600.0);
+                    RefreshSnapshots();
+                }) { name = "baseline-run" }));
+                _snapshotStatus = UiStyle.Text_("", "fc-help");
+                _snapshotStatus.name = "snapshot-status";
+                columns[1].Add(_snapshotStatus);
+                _ghostList = new VisualElement { name = "ghost-list" };
+                columns[1].Add(_ghostList);
+            }
 
             // Slice tool
             Group(columns[2], "Slice tool");
@@ -309,6 +473,87 @@ namespace FireCA
                     index => slice.SetEastWestCut(index == 0)) { name = "slice-cut" });
                 Slider(columns[2], "Position", "slice-position", 0f, 1f, slice.Position01, Percent01, v => slice.SetPosition(v));
             }
+
+            // Annotations (docs/06-instruction-tools.md)
+            if (_tools != null)
+            {
+                Group(columns[2], "Annotations");
+                _annotationList = new VisualElement { name = "annotation-list" };
+                columns[2].Add(_annotationList);
+                _scoreCardButton = new UiButton("Score Card", () => _tools.ReopenScoreCard()) { name = "score-card-open" };
+                columns[2].Add(UiButton.RowOf(new UiButton("Delete all Measurements", () => _tools.DeleteAllMeasurements()) { name = "delete-measurements" }));
+                columns[2].Add(UiButton.RowOf(_scoreCardButton));
+            }
+        }
+
+        // ---- Lesson and Snapshots groups ----
+
+        Snapshots _snapshots;
+        UiSwitch _lessonSwitch;
+        Label _lessonStatus, _snapshotStatus;
+        VisualElement _snapshotList, _ghostList;
+        UiSlider _baselineHours;
+        Snapshot _selectedSnapshot, _restoreOffer;
+
+        // The Snapshot of the last click on a list entry, or the newest Snapshot.
+        Snapshot SelectedSnapshot()
+        {
+            if (_snapshots == null || _snapshots.Items.Count == 0) return null;
+            foreach (Snapshot s in _snapshots.Items) if (s == _selectedSnapshot) return s;
+            return _snapshots.Items[_snapshots.Items.Count - 1];
+        }
+
+        void RefreshSnapshots()
+        {
+            if (_snapshotList == null || _snapshots == null) return;
+            _snapshotList.Clear();
+            if (_snapshots.Items.Count == 0)
+                _snapshotList.Add(UiStyle.Text_("No Snapshot. Pause the Sim Clock in Lesson Mode, then take one.", "fc-help"));
+            Snapshot selected = SelectedSnapshot();
+            foreach (Snapshot item in _snapshots.Items)
+            {
+                Snapshot s = item;
+                var row = UiStyle.Row("fc-between", "fc-snapshot-row");
+                row.name = "snapshot-row";
+                var text = UiStyle.Text_($"{s.Name}, {Annotation.ClockTime(_app.Clock, s.ClockS)}, {s.Bytes / (1024.0 * 1024.0):F0} MB", s == selected ? "fc-bold" : "fc-dim");
+                text.AddManipulator(new Clickable(() => { _selectedSnapshot = s; RefreshSnapshots(); }));
+                row.Add(text);
+                var buttons = UiStyle.Row();
+                var restore = new UiButton("Restore", () => { _restoreOffer = s; _selectedSnapshot = s; RefreshSnapshots(); }) { name = "snapshot-restore" };
+                restore.AddToClassList("fc-button--small");
+                var delete = new UiButton("Delete", () => { _snapshots.Delete(s); }) { name = "snapshot-delete" };
+                delete.AddToClassList("fc-button--small");
+                delete.style.marginLeft = 6;
+                buttons.Add(restore);
+                buttons.Add(delete);
+                row.Add(buttons);
+                _snapshotList.Add(row);
+                if (_restoreOffer == s)
+                {
+                    // Before a restore, the app offers to keep the present run as a Ghost Run.
+                    _snapshotList.Add(UiStyle.Text_("Keep the present run as a Ghost Run?", "fc-help"));
+                    _snapshotList.Add(UiButton.RowOf(
+                        new UiButton("Keep", () => { _restoreOffer = null; _snapshots.Restore(s, true); RefreshSnapshots(); }, true) { name = "snapshot-keep" },
+                        new UiButton("Do not keep", () => { _restoreOffer = null; _snapshots.Restore(s, false); RefreshSnapshots(); }) { name = "snapshot-drop" },
+                        new UiButton("Cancel", () => { _restoreOffer = null; RefreshSnapshots(); })));
+                }
+            }
+            _ghostList.Clear();
+            foreach (GhostRun item in _snapshots.Ghosts)
+            {
+                GhostRun g = item;
+                _ghostList.Add(new UiSwitch($"{g.Name}, {Units.Area(g.BurnedHa)}", g.Visible, on => _snapshots.SetGhostVisible(g, on)) { name = "ghost-row" });
+            }
+            RefreshSnapshotStatus();
+        }
+
+        void RefreshSnapshotStatus()
+        {
+            if (_snapshotStatus == null || _snapshots == null) return;
+            string text = _snapshots.BaselineRunning
+                ? $"The Baseline Run computes: {_snapshots.BaselineProgress * 100f:F0} %"
+                : _snapshots.Message;
+            if (_snapshotStatus.text != text) _snapshotStatus.text = text;
         }
 
         // ---- Weather, Wind, Fire tab ----
@@ -330,7 +575,7 @@ namespace FireCA
                 WeatherModel weather = _app.Weather;
                 if (weather == null) return;
                 // On: the Scenario values return. Off: the current values become manual values.
-                if (on) weather.RestoreScenarioWeather();
+                if (on) _app.UseScenarioWeather();
                 else ApplyManualWeather();
             });
             _windSpeed = Slider(columns[0], "Background wind speed", "wind-speed", 0f, 20f, 0f, v => v.ToString("F1") + " m/s", v => ApplyManualWeather());
@@ -359,17 +604,24 @@ namespace FireCA
             _couplingGain = Slider(columns[2], "couplingGain (0 turns fire coupling off)", "coupling-gain", 0f, 2f, _app.CouplingGain,
                 Fixed2, v => _app.CouplingGain = v);
             _liveMoisture = Slider(columns[2], "Live fuel moisture", "live-moisture", 30f, 300f, 100f, v => v.ToString("F0") + " %",
-                v => { if (_app.Weather != null) _app.Weather.SetLiveMoisture(v / 100f); });
+                v => _app.SetLiveMoisture(v / 100f));
+
+            // The Firebrands (docs/07-suppression-spotting.md, "Display and controls").
+            Group(columns[2], "Firebrands");
+            _firebrandSwitch = Switch(columns[2], "Firebrands (in Lesson Mode)", "firebrands-switch", _app.FirebrandsEnabled, on => _app.FirebrandsEnabled = on, true);
+            _firebrandRate = Slider(columns[2], "Firebrand rate", "firebrand-rate", 0f, FireCAApp.MaxFirebrandRate, _app.FirebrandRate,
+                Fixed2, v => _app.FirebrandRate = v);
         }
+
+        UiSwitch _firebrandSwitch;
+        UiSlider _firebrandRate;
 
         // A manual weather value overrides the Scenario value until the user turns "Use Scenario weather" on.
         void ApplyManualWeather()
         {
             WeatherModel weather = _app != null ? _app.Weather : null;
             if (weather == null) return;
-            weather.SetManualWind(_windSpeed.Value, _windDirection.Value);
-            weather.SetManualTemperature(_tempMax.Value, _tempMin.Value);
-            weather.SetManualRhMin(_rhMin.Value);
+            _app.SetManualWeather(_windSpeed.Value, _windDirection.Value, _tempMax.Value, _tempMin.Value, _rhMin.Value);
         }
 
         void RefreshWeather()
@@ -383,6 +635,8 @@ namespace FireCA
             _tempMin.Sync(weather.TempMinC);
             _rhMin.Sync(weather.RhMinPct);
             _liveMoisture.Sync(weather.MLive * 100f);
+            _firebrandSwitch.SetValueWithoutNotify(_app.FirebrandsEnabled);
+            _firebrandRate.Sync(_app.FirebrandRate);
             _couplingGain.Sync(_app.CouplingGain);
             float sunElevation = Mathf.Asin(Mathf.Clamp(weather.SunDirection.y, -1f, 1f)) * Mathf.Rad2Deg;
             _weatherReadout.text =
@@ -391,6 +645,8 @@ namespace FireCA
         }
 
         // ---- Display tab ----
+
+        UiSwitch _unitSwitch;
 
         void BuildDisplayTab(VisualElement page)
         {
@@ -433,6 +689,13 @@ namespace FireCA
             Slider(columns[1], "Turbulence in smoke and particles", "turbulence-gain", 0f, FireCAApp.MaxTurbulenceGain,
                 _app.TurbulenceGain, Fixed2, v => _app.TurbulenceGain = v);
 
+            // The Unit System and the Presentation scale (docs/06-instruction-tools.md, "Presentation Rules").
+            Group(columns[1], "Units and scale");
+            _unitSwitch = Switch(columns[1], "US fire units (off is SI)", "unit-system", !Units.IsSI, on => Units.Set(on ? UnitSystem.USFire : UnitSystem.SI));
+            if (_map != null)
+                Slider(columns[1], "Presentation scale", "presentation-scale", MapView.MinPresentationScale, MapView.MaxPresentationScale,
+                    _map.PresentationScale, v => v.ToString("F2"), v => _map.PresentationScale = v, 0.25f);
+
             var particles = FindFirstObjectByType<WindParticles>();
             if (particles != null)
             {
@@ -442,6 +705,20 @@ namespace FireCA
                     v => v.ToString("N0"), v => particles.SetCount(Mathf.RoundToInt(v)), 100000f);
                 Slider(columns[2], "Particle size", "wind-particle-size", 0f, WindParticles.MaxSizeM, particles.SizeM,
                     v => v.ToString("F1") + " m", v => particles.SetSize(v));
+            }
+
+            if (_map != null)
+            {
+                Group(columns[2], "Map");
+                var mapNames = new List<string> { Overlays.NoneName };
+                foreach (var overlay in Overlays.Catalog)
+                    if (overlay.Available) mapNames.Add(overlay.Name);
+                columns[2].Add(new UiSelect(mapNames, 0, index => { _map.MapOverlay = Overlays.Find(mapNames[index]); RefreshLegend(); }) { name = "map-overlay-list" });
+                Slider(columns[2], "Map Overlay opacity", "map-overlay-opacity", 0f, 1f, _map.MapOverlayOpacity, Percent01, v => _map.MapOverlayOpacity = v);
+                Switch(columns[2], "Contour lines", "map-contours", _map.ContoursVisible, on => _map.ContoursVisible = on);
+                Switch(columns[2], "Ghost Run", "map-ghost", _map.GhostVisible, on => _map.GhostVisible = on);
+                Switch(columns[2], "Surface wind arrows", "map-wind-arrows", _map.WindArrowsVisible, on => _map.WindArrowsVisible = on);
+                Switch(columns[2], "Map furniture", "map-furniture-switch", _map.FurnitureVisible, on => { _map.FurnitureVisible = on; RefreshView(); });
             }
         }
 
@@ -460,12 +737,12 @@ namespace FireCA
         {
             if (_legend == null || _app == null) return;
             _legend.Clear();
-            OverlayInfo overlay = _app.Overlays.Selected;
-            _legendOverlay = overlay != null ? overlay.Name : Overlays.NoneName;
+            OverlayInfo overlay = MainOverlay;
+            _legendOverlay = MainOverlayKey;
             _legend.style.display = overlay != null ? DisplayStyle.Flex : DisplayStyle.None;
             if (overlay == null) return;
 
-            _legend.Add(UiStyle.Caption("Overlay"));
+            _legend.Add(UiStyle.Caption(_map != null && _map.MapIsMain ? "Map Overlay" : "Overlay"));
             _legend.Add(UiStyle.Text_(overlay.Name, "fc-bold", "fc-legend-name"));
             string rangeText = overlay.RangeText;
             if (overlay.Name == "Air temperature" && _app.Weather != null)
@@ -558,11 +835,16 @@ namespace FireCA
             if (_camera != null) _orbitPeriod.Sync(_camera.OrbitPeriodHours);
             // The demo run selects an Overlay outside the Control Panel.
             string selected = _app.Overlays.Selected != null ? _app.Overlays.Selected.Name : Overlays.NoneName;
-            if (_legendOverlay != selected)
-            {
-                _overlayList.SetValueWithoutNotify(selected);
-                RefreshLegend();
-            }
+            _overlayList.SetValueWithoutNotify(selected);
+            if (_legendOverlay != MainOverlayKey) RefreshLegend();
+            if (_tools != null)
+                foreach (var (tool, toggle) in _toolToggles) toggle.SetValueWithoutNotify(_tools.ActiveTool == tool);
+            if (_unitSwitch != null) _unitSwitch.SetValueWithoutNotify(!Units.IsSI);
+            if (_suppression != null && _suppression.Ui != null)
+                foreach (var (tool, toggle) in _orderToggles) toggle.SetValueWithoutNotify(_suppression.Ui.Tool == tool);
+            if (_probeTool != null) _probeTool.SetValueWithoutNotify(_probes.ToolOn);
+            if (_lessonSwitch != null) _lessonSwitch.SetValueWithoutNotify(_app.LessonMode);
+            RefreshSnapshotStatus();
             if (_demoButton != null && _demo != null) _demoButton.Text = _demo.Running ? "Stop demo run (F5)" : "Start demo run (F5)";
         }
 

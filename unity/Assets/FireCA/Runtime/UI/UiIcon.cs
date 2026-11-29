@@ -24,6 +24,20 @@ namespace FireCA
         public const string Minus = "M5 12 L19 12";
         public const string Plus = "M5 12 L19 12 M12 5 L12 19";
         public const string ChevronDown = "M6 9 L12 15 L18 9";
+        // The icons of milestone M10 (docs/decisions.md, decision D36).
+        public const string Swap = "M4 8 L18 8 M14 4 L18 8 L14 12 M20 16 L6 16 M10 12 L6 16 L10 20";
+        public const string Inset = "M3 5 L21 5 L21 19 L3 19 Z M13 12 L19 12 L19 17 L13 17 Z";
+        public const string Distance = "M4 18 L20 6 M2.5 15.5 L5.5 20.5 M18.5 3.5 L21.5 8.5";
+        public const string Path = "M3 18 L9 8 L14 15 L21 5";
+        public const string Rectangle = "M4 6 L20 6 L20 18 L4 18 Z";
+        public const string Polygon = "M12 3 L21 10 L17 20 L7 20 L3 10 Z";
+        public const string Freehand = "M4 16 C4 8 9 6 11 10 C13 14 17 14 20 6";
+        public const string FireSize = "M12 6 C12 9 15.5 10.5 15.5 14 C15.5 16.5 14 18 12 18 C10 18 8.5 16.5 8.5 14.5 C8.5 13 9.5 12 10 11 C10.5 12 11 12.5 11.5 12.5 C11.8 10.5 11 8.5 12 6 Z M3 7 L3 3 L7 3 M17 3 L21 3 L21 7 M21 17 L21 21 L17 21 M7 21 L3 21 L3 17";
+        public const string Pin = "M12 21 C12 21 5 14 5 9.5 C5 5.9 8.1 3 12 3 C15.9 3 19 5.9 19 9.5 C19 14 12 21 12 21 Z M14.5 9.5 C14.5 10.9 13.4 12 12 12 C10.6 12 9.5 10.9 9.5 9.5 C9.5 8.1 10.6 7 12 7 C13.4 7 14.5 8.1 14.5 9.5 Z";
+        public const string OrderMove = "M4 18 L14 8 M9 7 L15 7 L15 13 M18 18 L20 18 M12 18 L14 18";
+        public const string OrderFireline = "M3 17 L8 9 L13 15 L21 6 M3 21 L21 21";
+        public const string OrderDrop = "M3 8 L14 8 L18 5 L21 5 L19 8 L21 11 L14 11 Z M7 14 L6 19 M11 14 L11 20 M15 14 L16 19";
+        public const string Predict = "M5 14 C3 9 8 4 13 5 C19 6 22 11 19 16 C16 21 8 20 5 14 Z M12 9 L12 13 L15 15";
 
         struct Command { public char Op; public Vector2 A, B, C; }
 
