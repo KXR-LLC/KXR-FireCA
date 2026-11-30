@@ -86,6 +86,14 @@ namespace FireCA
         public bool ToolOn { get; private set; }
         public bool GraphOpen => _graph != null && _graph.Open;
         public bool PanelVisible => _panel != null && _panel.Visible;
+        /// <summary>True after the user closed the Probe Panel with its close button.</summary>
+        public bool PanelClosed => _panel != null && _panel.Closed;
+
+        /// <summary>
+        /// Opens the Probe Panel, or closes it until the user opens it again (decision D41). A click on a pin, a
+        /// click on the Probe toggle, and a new Probe open the panel.
+        /// </summary>
+        public void SetPanelOpen(bool open) => _panel?.SetOpen(open);
         /// <summary>The folder of the CSV files.</summary>
         public static string ExportFolder => Path.Combine(Application.persistentDataPath, "Exports");
         /// <summary>The mean CPU time of the Probes, the Probe Panel, and the Graph Panel per frame, ms.</summary>
@@ -218,6 +226,7 @@ namespace FireCA
             Selected = p;
             _placementSerial++;
             _sinceRequest = 10f;
+            _panel?.SetOpen(true);
             NotifyChanged();
             return p;
         }
@@ -586,7 +595,7 @@ namespace FireCA
                     Probe hit = null;
                     foreach (Probe p in _slots)
                         if (p != null && MainScreenPosition(p, out Vector2 at) && Vector2.Distance(at, pointer) < 14f) hit = p;
-                    if (hit != null) Select(hit);
+                    if (hit != null) { Select(hit); SetPanelOpen(true); }
                     else if (ToolOn && _app.PickTerrain != null && _app.PickTerrain(pointer, out Vector3 world))
                         Place(new Vector2(world.x, world.z));
                 }

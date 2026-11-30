@@ -136,7 +136,7 @@ The Map View is the top-down map of the Scenario. `06-instruction-tools.md` hold
 `06-instruction-tools.md` holds the requirements of the Probe, and decision D37 in `decisions.md` holds the design of milestone M11.
 
 1. While the Probe tool is on, a click on the terrain places the next free Probe, in the order A, B, C, D. With four Probes, a click moves the selected Probe. Both views draw each Probe as a pin with its letter and its color.
-2. The Probe Panel sits at the left edge of the screen, under the Tool Bar, while at least one Probe exists. The Probe Panel shows the selected Probe in seven groups: Place, Fuel, Moisture, Weather, Wind, Fire behavior, and State. The Probe Panel updates four times per second.
+2. The Probe Panel sits at the left edge of the screen, under the Tool Bar, while at least one Probe exists. The Probe Panel shows the selected Probe in seven groups: Place, Fuel, Moisture, Weather, Wind, Fire behavior, and State. The Probe Panel updates four times per second. The close button of the Probe Panel hides the panel and keeps the Probes. A click on a Probe pin, a click on the Probe toggle, and a new Probe open the panel again (decision D41).
 3. The Fire behavior group has a spread budget bar and a compass with three arrows: the wind in blue, the upslope direction in white, and the head direction in orange.
 4. The Graph Panel sits at the bottom of the screen, between the Probe Panel and the Inset. The Graph Panel is closed at startup, and the "Graphs" button of the Probe Panel opens it. The Graph Panel has three strip charts with one time axis, a span list (1 h, 6 h, 24 h), and the "Export CSV" button.
 
@@ -144,7 +144,7 @@ The Map View is the top-down map of the Scenario. `06-instruction-tools.md` hold
 
 `07-suppression-spotting.md` holds the requirements of the Resources, and decision D39 in `decisions.md` holds the design of milestone M13.
 
-1. The Resource Panel sits at the right edge of the screen, under the Stats HUD. The Resource Panel has one row per Resource with an icon, a name, a state, and the queue of Orders. A click on a row selects the Resource.
+1. The Resource Panel sits at the right edge of the screen, under the Stats HUD. The Resource Panel is on show only while Lesson Mode is on (decision D41). The Resource Panel has one row per Resource with an icon, a name, a state, and the queue of Orders. A click on a row selects the Resource.
 2. Each Order in the queue has a cancel button. A Build Fireline Order shows the built length over the total length.
 3. While the Map View is the Main View, the Tool Bar shows the five Order tools: Place, Move, Build Fireline, Burn out, and Drop. An Order tool works for the selected Resource and shows its estimate in the help text.
 4. The Map View draws each Resource as an icon, each Order as a dashed line, and each Fireline as a solid line in brown `#A0703C`. A dozer line is wider than a hand line. Retardant is red `#D8453A`, and water is blue `#3F8FD8`.
@@ -168,6 +168,7 @@ The Tool Bar holds the items below.
 | Item | Function |
 |---|---|
 | Gear button | Opens and closes the Control Panel |
+| Help button | Opens and closes the Help Panel |
 | Ignite toggle | Turns the ignite tool on and off |
 | Time scale group | A play and pause toggle for the Sim Clock, and two buttons that step the time scale through 1, 2, 5, 10, 30, 60, 120, 300, 600, and 1000 |
 | Orbit toggle | Turns the orbit tool of the camera on and off |
@@ -209,6 +210,16 @@ The UI does not use the default theme of Unity. The style sheet `Assets/FireCA/U
 2. Reset must reload the Scenario and set the Sim Clock to zero.
 3. Clear Fire must set the Arrival Time of every cell to `1.0e30` and must clear the Smoke texture.
 4. While the ignite tool is on, a click on the terrain must ignite the cells at the hit point.
+
+## Help Panel
+
+The Help Panel shows the help document of the app. Decision D41 in `decisions.md` holds the design.
+
+1. The help button of the Tool Bar and the F1 key open and close the Help Panel. The Escape key and the close button close it.
+2. The Help Panel has the list of the topics at the left and the selected topic at the right. The mouse wheel, the thumb at the right edge, and the keys Page Up and Page Down scroll a topic.
+3. The Help Panel and the Control Panel use the same place under the Tool Bar, so one closes the other.
+4. The help document is the file `unity/Assets/FireCA/Resources/FireCAHelp.md`. A line that starts with `# ` starts a topic.
+5. A change of a control, a tool, or a key must come with a change of the help document.
 
 ## Stats HUD
 

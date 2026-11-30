@@ -98,8 +98,37 @@ namespace FireCA
         /// <summary>Opens or closes the Control Panel.</summary>
         public void SetPanelOpen(bool open)
         {
+            // The Control Panel and the Help Panel use the same place, so one closes the other.
+            if (open) SetHelpOpen(false);
             _panel.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
             _gear.SetValueWithoutNotify(open);
+        }
+
+        // ---- Help Panel (docs/decisions.md, decision D41) ----
+
+        HelpPanelUi _help;
+        UiToolToggle _helpTool;
+
+        /// <summary>True while the Help Panel is open.</summary>
+        public bool HelpOpen => _help != null && _help.Open;
+        /// <summary>The count of topics of the help document.</summary>
+        public int HelpTopicCount => _help != null ? _help.Topics.Count : 0;
+        /// <summary>The index of the topic on show in the Help Panel.</summary>
+        public int SelectedHelpTopic => _help != null ? _help.Selected : -1;
+        /// <summary>The count of icon cells of the help document that name no icon, in the topics shown so far.</summary>
+        public int HelpMissingIcons => _help != null ? _help.MissingIcons : 0;
+        public void SelectHelpTopic(int index) => _help?.Select(index);
+        /// <summary>The scroll distance of the topic on show, in panel units.</summary>
+        public float HelpScrollOffset => _help != null ? _help.ScrollOffset : 0f;
+        /// <summary>Scrolls the topic on show by a part of the page height (1 is one page down).</summary>
+        public void ScrollHelpPages(float pages) => _help?.ScrollPages(pages);
+
+        /// <summary>Opens or closes the Help Panel.</summary>
+        public void SetHelpOpen(bool open)
+        {
+            if (_help == null) return;
+            if (open && PanelOpen) SetPanelOpen(false);
+            _help.SetOpen(open);
         }
 
         void Build()
@@ -110,6 +139,8 @@ namespace FireCA
             BuildLegend(root);
             BuildPanel(root);
             BuildBar(root);
+            _help = new HelpPanelUi(open => _helpTool?.SetValueWithoutNotify(open));
+            root.Add(_help.Root);
         }
 
         // ---- Tool Bar ----
@@ -125,6 +156,8 @@ namespace FireCA
 
             _gear = new UiToolToggle(UiIcon.Gear, null, false, SetPanelOpen) { name = "gear" };
             bar.Add(_gear);
+            _helpTool = new UiToolToggle(UiIcon.Help, null, false, SetHelpOpen) { name = "help-tool" };
+            bar.Add(_helpTool);
             bar.Add(UiStyle.Box("fc-bar-rule"));
 
             _igniteTool = new UiToolToggle(UiIcon.Flame, "Ignite", true, on =>
@@ -148,12 +181,14 @@ namespace FireCA
             time.Add(StepButton(UiIcon.Plus, 1));
             bar.Add(time);
 
-            _orbitTool = new UiToolToggle(UiIcon.Orbit, "Orbit", false, on => { if (_camera != null) _camera.SetAutoOrbit(on); }) { name = "orbit-tool" };
+            // The Orbit toggle has no text, so the Tool Bar with the help button fits next to the Stats HUD at a width of 1920 (decision D41).
+            _orbitTool = new UiToolToggle(UiIcon.Orbit, null, false, on => { if (_camera != null) _camera.SetAutoOrbit(on); }) { name = "orbit-tool" };
             bar.Add(_orbitTool);
             if (_probes != null)
             {
                 // The Probe tool works in both views (docs/06-instruction-tools.md, "Probe").
-                _probeTool = new UiToolToggle(UiIcon.Pin, "Probe", false, on => _probes.SetToolOn(on)) { name = "probe-tool" };
+                // A click on the Probe toggle also opens a Probe Panel that the user closed (decision D41).
+                _probeTool = new UiToolToggle(UiIcon.Pin, "Probe", false, on => { _probes.SetToolOn(on); _probes.SetPanelOpen(true); }) { name = "probe-tool" };
                 bar.Add(_probeTool);
             }
 
@@ -824,6 +859,27 @@ namespace FireCA
         void Update()
         {
             if (_app == null || _panel == null) return;
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard != null && _help != null)
+            {
+                if (keyboard.f1Key.wasPressedThisFrame) SetHelpOpen(!HelpOpen);
+                else if (HelpOpen && keyboard.escapeKey.wasPressedThisFrame) SetHelpOpen(false);
+                else if (HelpOpen && keyboard.pageDownKey.wasPressedThisFrame) _help.ScrollPages(1f);
+                else if (HelpOpen && keyboard.pageUpKey.wasPressedThisFrame) _help.ScrollPages(-1f);
+            }
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (mouse != null && HelpOpen)
+            {
+                // One wheel notch reports 120 on Windows and 1 on some other platforms.
+                float rawScroll = mouse.scroll.ReadValue().y;
+                var root = _document.rootVisualElement;
+                if (rawScroll != 0f && root.panel != null)
+                {
+                    Vector2 pointer = mouse.position.ReadValue();
+                    Vector2 at = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(pointer.x, Screen.height - pointer.y));
+                    _help.Wheel(at, Mathf.Sign(rawScroll) * Mathf.Clamp(Mathf.Abs(rawScroll) / 120f, 1f, 3f));
+                }
+            }
             // The Sim Clock, the tools, and the weather can change outside the Control Panel, so the readouts refresh in each frame.
             RefreshTime();
             RefreshWeather();

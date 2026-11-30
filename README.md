@@ -10,6 +10,7 @@ KXR-FireCA simulates and renders a wildland fire in a canyon. The project is a U
 - All simulation state lives in GPU textures. Compute shaders do every simulation step.
 - A Map View, measurement tools, a prediction tool with a Score Card, and Probes with graphs turn the simulation into a tool for instruction.
 - Lesson Mode makes a run repeatable. Snapshots, the Action Log, and the Baseline Run let a class try a plan, go back, and compare.
+- The Help Panel explains each tool inside the app. The F1 key opens it.
 - Resources (hand crews, a dozer, an air tanker, and a helicopter) build Firelines and drop retardant and water at published production rates.
 - A Fireline fails under long flames, and Firebrands that the wind carries start Spot Fires across a line.
 

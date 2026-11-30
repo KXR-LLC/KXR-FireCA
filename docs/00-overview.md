@@ -45,6 +45,7 @@ Each term has one meaning in the project. Use each term exactly as written.
 | Smoke Pass | The HDRP Custom Pass that draws the smoke volume. |
 | Tool Bar | The row of buttons at the top left of the screen: the gear button, the toggles for the ignite tool, the Sim Clock, and the orbit tool, the view buttons, and the tools of the Map View. |
 | Control Panel | The runtime UI for Scenario, time, weather, ignition, and display controls. The gear button of the Tool Bar opens the Control Panel. |
+| Help Panel | The panel that shows the help document of the app. The help button of the Tool Bar and the F1 key open the Help Panel. |
 | Stats HUD | The runtime readout at the top right of the screen. One tab shows the conditions of the run, and one tab shows cell counts, step times, and time scale. |
 
 | Main View | The view that fills the screen: the 3D view or the Map View. |

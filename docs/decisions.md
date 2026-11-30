@@ -942,3 +942,28 @@ The benchmark of the Windows player at 2560 x 1440 on one RTX 5090 gives a behav
 - When the Firebrand buffer is full, the choice of the skipped launches depends on the order of the GPU threads. A run that fills the buffer is not repeatable.
 - The table of answer 8 gives one count to two Spot Fires of one Tick whose cells have the same hash value. The count is then 1 too low, and both cells still ignite.
 - The Editor stopped once more with the GPU device error of decision D38 (`DXGI_ERROR_DEVICE_HUNG`), in the same test of M6, during the regression run of M14 after some hours of GPU tests. The test passed in a new Editor session. The first start of each new player build still stops before the scene loads, and the second start runs.
+
+## D41: The Help Panel, the close button of the Probe Panel, and the Resource Panel in Lesson Mode
+
+**Question.** After M14, the user asked for three changes. The Resource Panel must close while Lesson Mode is off. The Probe Panel needs a way to dismiss it, and a click on the Probe icon must open it again. The app needs a thorough help document inside the app, with its own panel. No specification covers the three changes. How do they work?
+
+**Answer.**
+
+1. The Resource Panel is on show only while Lesson Mode is on. The Resources work in Lesson Mode only (decision D39), so the panel had no use in the normal mode. The Order tools stay on the Tool Bar, and an Order tool states "The Resources work in Lesson Mode only." in the help text.
+2. The Probe Panel has a close button at the top right of its head. A close hides the panel and keeps the Probes, the pins, and the samples.
+3. "The Probe icon" has two readings: the pin of a Probe, and the Probe toggle of the Tool Bar. Both open the Probe Panel again. A new Probe also opens it.
+4. The Help Panel is a card in the center of the screen, under the Tool Bar. The list of the topics is at the left, and the selected topic is at the right.
+5. The help button of the Tool Bar, next to the gear button, and the F1 key open and close the Help Panel. The Escape key closes it. The Help Panel and the Control Panel use the same place, so one closes the other.
+6. The help document is one file, `unity/Assets/FireCA/Resources/FireCAHelp.md`, which the app loads with `Resources.Load`. The file is the only copy of the text. The file uses a small part of Markdown, so the file also reads well in the repository: `# ` starts a topic, `## ` is a heading, `- ` and `1. ` are list items, a line that starts with `|` is a table row, and a paragraph that starts with `**Note:**` is a note. A table cell of the form `{Name}` shows the icon `UiIcon.Name`.
+7. The help document has 20 topics. The topics follow the terms of `00-overview.md` and the documentation rules of the repository.
+8. The new control `UiScroll` of `UiControls.cs` scrolls the topic list and the topic. The UI uses no control of the default theme of Unity (decision D35), so the scroll view of Unity is not an option. The Control Panel reads the mouse wheel from the Input System, as the camera and the Map View do.
+9. The Orbit toggle of the Tool Bar lost its text. With the help button, the Tool Bar with the Order tools ended at 1597 units, under the Stats HUD that starts at 1564 units, at a width of 1920. The Tool Bar now ends left of the Stats HUD.
+
+**Reason.** A help document as one text file can change with no change of code. A panel of its own gives the text enough room for tables, which a tooltip or the help text line cannot show.
+
+**Results.** `HelpPanelTests.cs` has 6 tests, and all pass. The tests cover the parser, the topics and the icon names of the help document, the two writing rules that a test can check (no em-dash and no semicolon), the open and close of the Help Panel, the scroll with the keys and with the mouse wheel, the width of the Tool Bar, the close of the Probe Panel and its return after a click on a pin, and the Resource Panel with Lesson Mode on and off.
+
+**Open points.**
+
+- The help document states the values of the default Scenario for the aircraft times. A Scenario with other values in `resources` does not change the text.
+- A test cannot check that the help document matches the app. Rule 5 of "Help Panel" in `04-visualization.md` asks for a change of the help document with each change of a control.

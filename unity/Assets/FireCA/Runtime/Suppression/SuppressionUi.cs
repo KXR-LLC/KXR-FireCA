@@ -47,6 +47,8 @@ namespace FireCA
         /// <summary>The coverage level of the next Drop.</summary>
         public int CoverageLevel { get; set; } = 4;
         public string HelpText { get; private set; } = "";
+        /// <summary>True while the Resource Panel is on show. The panel is on show in Lesson Mode only (decision D41).</summary>
+        public bool PanelVisible => _panel != null && _panel.style.display != DisplayStyle.None;
         public bool ScoreCardOpen => _scoreCard != null && _scoreCard.style.display == DisplayStyle.Flex;
         /// <summary>The values of the last plan Score Card.</summary>
         public PlanScore LastScore { get; private set; }
@@ -241,6 +243,9 @@ namespace FireCA
         public void LateUpdate()
         {
             if (_root == null || _app == null || _app.Scenario == null) return;
+            // The Resources work in Lesson Mode only, so the Resource Panel closes with Lesson Mode off.
+            DisplayStyle display = _app.LessonMode ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_panel.style.display != display) _panel.style.display = display;
             _sinceRefresh += Time.unscaledDeltaTime;
             if (_structureDirty) RebuildRows();
             else if (_sinceRefresh >= 0.25f) RefreshRows();

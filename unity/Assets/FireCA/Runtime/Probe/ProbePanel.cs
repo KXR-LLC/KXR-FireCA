@@ -23,6 +23,15 @@ namespace FireCA
         readonly ProbeCompass _compass;
 
         public bool Visible => Root.style.display == DisplayStyle.Flex;
+        /// <summary>True after the user closed the panel. The Probes stay in place (decision D41).</summary>
+        public bool Closed { get; private set; }
+
+        /// <summary>Opens the panel, or closes it until the user opens it again. The panel shows only with a Probe.</summary>
+        public void SetOpen(bool open)
+        {
+            Closed = !open;
+            Root.style.display = _probes.Count > 0 && !Closed ? DisplayStyle.Flex : DisplayStyle.None;
+        }
 
         public ProbePanelUi(Probes probes)
         {
@@ -49,7 +58,15 @@ namespace FireCA
             head.Add(chips);
             var graph = new UiButton("Graphs", () => _probes.SetGraphOpen(!_probes.GraphOpen)) { name = "probe-graph-button" };
             graph.AddToClassList("fc-button--small");
-            head.Add(graph);
+            var buttons = UiStyle.Row();
+            buttons.Add(graph);
+            var close = UiStyle.Box("fc-close");
+            close.name = "probe-panel-close";
+            close.style.marginLeft = 4;
+            close.Add(new UiIcon(UiIcon.Close, 20f, UiStyle.DimText));
+            close.AddManipulator(new Clickable(() => _probes.SetPanelOpen(false)));
+            buttons.Add(close);
+            head.Add(buttons);
             Root.Add(head);
 
             var body = UiStyle.Box("fc-probe-body");
@@ -124,7 +141,7 @@ namespace FireCA
 
         public void Refresh(Probe selected)
         {
-            Root.style.display = _probes.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            Root.style.display = _probes.Count > 0 && !Closed ? DisplayStyle.Flex : DisplayStyle.None;
             for (int k = 0; k < Probes.MaxProbes; k++)
             {
                 Probe p = _probes.Slots[k];

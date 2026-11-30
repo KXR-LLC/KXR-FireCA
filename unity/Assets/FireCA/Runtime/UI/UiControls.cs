@@ -89,6 +89,96 @@ namespace FireCA
         }
     }
 
+    /// <summary>
+    /// A frame that scrolls its content in the vertical direction, with the mouse wheel and with a thumb at the
+    /// right edge. The element needs a height from its parent. Add the children to Content. The owner reads the
+    /// mouse wheel, as the camera and the Map View do, and calls Wheel.
+    /// </summary>
+    sealed class UiScroll : VisualElement
+    {
+        /// <summary>The scroll distance of one notch of the mouse wheel, in panel units.</summary>
+        public const float WheelStep = 72f;
+
+        public readonly VisualElement Content;
+        readonly VisualElement _track, _thumb;
+        bool _dragging;
+        float _dragStart, _offsetStart;
+
+        /// <summary>The distance from the top of the content to the top of the frame.</summary>
+        public float Offset { get; private set; }
+        /// <summary>The largest Offset: the height of the content minus the height of the frame.</summary>
+        public float MaxOffset
+        {
+            get
+            {
+                float max = Content.layout.height - layout.height;
+                return float.IsNaN(max) ? 0f : Mathf.Max(0f, max);
+            }
+        }
+
+        public UiScroll()
+        {
+            AddToClassList("fc-scroll");
+            Content = UiStyle.Box("fc-scroll-content");
+            Add(Content);
+            _track = UiStyle.Box("fc-scroll-track");
+            _thumb = UiStyle.Box("fc-scroll-thumb");
+            _track.Add(_thumb);
+            _track.style.display = DisplayStyle.None;
+            Add(_track);
+
+            RegisterCallback<GeometryChangedEvent>(_ => ScrollTo(Offset));
+            Content.RegisterCallback<GeometryChangedEvent>(_ => ScrollTo(Offset));
+            _thumb.RegisterCallback<PointerDownEvent>(e =>
+            {
+                _dragging = true;
+                _dragStart = e.position.y;
+                _offsetStart = Offset;
+                _thumb.CapturePointer(e.pointerId);
+                e.StopPropagation();
+            });
+            _thumb.RegisterCallback<PointerMoveEvent>(e =>
+            {
+                if (!_dragging) return;
+                float range = _track.layout.height - _thumb.layout.height;
+                if (range > 0f) ScrollTo(_offsetStart + (e.position.y - _dragStart) / range * MaxOffset);
+            });
+            _thumb.RegisterCallback<PointerUpEvent>(e =>
+            {
+                _dragging = false;
+                if (_thumb.HasPointerCapture(e.pointerId)) _thumb.ReleasePointer(e.pointerId);
+            });
+        }
+
+        /// <summary>
+        /// Scrolls by a count of wheel notches when the panel position is inside the frame. A positive count is a
+        /// turn of the wheel away from the user, which moves the content down.
+        /// </summary>
+        public bool Wheel(Vector2 panelPosition, float notches)
+        {
+            if (!worldBound.Contains(panelPosition)) return false;
+            ScrollTo(Offset - notches * WheelStep);
+            return true;
+        }
+
+        public void ScrollTo(float offset)
+        {
+            float max = MaxOffset;
+            Offset = Mathf.Clamp(offset, 0f, max);
+            // A style changes only when its value changes, so the geometry events end.
+            if (Content.style.top.value.value != -Offset) Content.style.top = -Offset;
+            bool needed = max > 0.5f;
+            DisplayStyle display = needed ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_track.style.display != display) _track.style.display = display;
+            if (!needed) return;
+            float view = layout.height - 4f;
+            float height = Mathf.Round(Mathf.Clamp(view * layout.height / Content.layout.height, 32f, view));
+            float top = Mathf.Round((view - height) * (Offset / max));
+            if (_thumb.style.height.value.value != height) _thumb.style.height = height;
+            if (_thumb.style.top.value.value != top) _thumb.style.top = top;
+        }
+    }
+
     /// <summary>A switch with a text on the left.</summary>
     sealed class UiSwitch : VisualElement
     {

@@ -299,3 +299,36 @@
 .fc-resource-pin > .fc-text { font-size: 10px; }
 .fc-resource-pin--on { border-color: #5CC8EA; background-color: #163A4E; }
 .fc-resource-pin--alert { border-color: #FF7A5C; }
+
+/* Scroll frame (docs/decisions.md, decision D41) */
+.fc-scroll { overflow: hidden; flex-grow: 1; }
+.fc-scroll-content { position: absolute; left: 0; right: 14px; top: 0; }
+.fc-scroll-track { position: absolute; right: 3px; top: 2px; bottom: 2px; width: 8px; border-radius: 4px; background-color: rgba(34, 63, 94, 0.6); }
+.fc-scroll-thumb { position: absolute; left: 0; right: 0; top: 0; height: 32px; border-radius: 4px; background-color: #6F879E; }
+.fc-scroll-thumb:hover { background-color: #9FB4C8; }
+
+/* Help Panel (docs/decisions.md, decision D41) */
+.fc-help-panel { position: absolute; left: 50%; translate: -50% 0; top: 72px; bottom: 24px; width: 1040px; max-width: 96%; background-color: rgb(15, 32, 50); }
+.fc-help-body { flex-direction: row; flex-grow: 1; margin-top: 8px; border-top-width: 1px; border-color: #2E4C6B; }
+.fc-help-topics { flex-grow: 0; flex-shrink: 0; width: 250px; border-right-width: 1px; border-color: #2E4C6B; }
+.fc-help-topics > .fc-scroll-content { padding-top: 8px; padding-bottom: 8px; }
+.fc-help-topic { min-height: 30px; margin-left: 8px; padding-left: 10px; padding-right: 8px; padding-top: 4px; padding-bottom: 4px; border-radius: 4px; flex-direction: row; align-items: center; }
+.fc-help-topic > .fc-text { color: #9FB4C8; flex-shrink: 1; }
+.fc-help-topic:hover { background-color: #17304A; }
+.fc-help-topic:hover > .fc-text { color: #E8F0F7; }
+.fc-help-topic--on { background-color: #163A4E; }
+.fc-help-topic--on > .fc-text { color: #E8F0F7; -unity-font: url("project://database/Assets/FireCA/UI/Fonts/B612-Bold.ttf"); }
+.fc-help-page { padding-left: 28px; padding-right: 20px; padding-top: 18px; padding-bottom: 28px; }
+.fc-help-h1 { font-size: 22px; margin-bottom: 6px; }
+.fc-help-h2 { font-size: 15px; color: #5CC8EA; margin-top: 20px; }
+.fc-help-p { font-size: 14px; margin-top: 8px; }
+.fc-help-item { flex-direction: row; align-items: flex-start; margin-top: 6px; }
+.fc-help-marker { width: 26px; flex-shrink: 0; font-size: 14px; color: #5CC8EA; }
+.fc-help-item-text { flex-grow: 1; flex-shrink: 1; flex-basis: 0; font-size: 14px; }
+.fc-help-note { margin-top: 12px; padding-left: 12px; padding-right: 12px; padding-top: 8px; padding-bottom: 8px; border-left-width: 3px; border-color: #F6A63A; border-radius: 3px; background-color: rgba(23, 48, 74, 0.8); }
+.fc-help-note-text { font-size: 13px; }
+.fc-help-table { margin-top: 10px; border-width: 1px; border-color: #2E4C6B; border-radius: 4px; overflow: hidden; }
+.fc-help-tr { flex-direction: row; align-items: flex-start; padding-left: 12px; padding-right: 4px; padding-top: 6px; padding-bottom: 6px; border-top-width: 1px; border-color: #223F5E; }
+.fc-help-tr--head { border-top-width: 0; background-color: #17304A; }
+.fc-help-td { flex-basis: 0; flex-shrink: 1; padding-right: 12px; font-size: 13px; }
+.fc-help-td-icon { width: 38px; flex-shrink: 0; }
