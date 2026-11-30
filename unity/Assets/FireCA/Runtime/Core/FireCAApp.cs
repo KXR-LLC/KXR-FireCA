@@ -467,6 +467,8 @@ namespace FireCA
                 // Mode, the placement runs at the start of a Tick.
                 if (!_lessonMode) PlaceWindNestAtIgnition();
             }
+            // The light of the display follows the Sim Clock in each frame (decision D42).
+            Weather?.UpdateDisplaySun(Clock.Seconds);
             Overlays.BindFire(Registry, (float)Clock.Seconds, Spread.SourceHoldS);
             Overlays.BindWeather(Registry, Weather);
             Overlays.BindWind(Registry, Nest);

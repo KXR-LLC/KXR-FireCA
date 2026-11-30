@@ -303,6 +303,60 @@ namespace FireCA.Tests
             Assert.AreEqual(dayIntensity, sun.intensity, dayIntensity * 1e-4f, "A reload must restore the day intensity.");
         }
 
+        // Decision D42: the light of the display follows the Sim Clock in each frame, with no steps, and the
+        // Plants and the smoke get the same light as the terrain.
+        [UnityTest]
+        public IEnumerator DisplaySun_MovesWithTheSimClock_AndFadesThroughTheTwilight()
+        {
+            LoadDemo();
+            yield return null;
+            WeatherModel weather = _app.Weather;
+            Light sun = _app.SunLight;
+            Vector3 simSun = weather.SunDirection;
+            int recomputes = weather.InsolationRecomputes;
+            float full = sun.intensity;
+
+            // One minute of the Sim Clock moves the light by 0.25 degrees. The sun direction of the simulation stays.
+            weather.UpdateDisplaySun(0.0);
+            Vector3 a = weather.DisplaySunDirection;
+            Quaternion rotation = sun.transform.rotation;
+            weather.UpdateDisplaySun(60.0);
+            Assert.Greater(Vector3.Angle(a, weather.DisplaySunDirection), 0.1f, "The light must move with one minute of the Sim Clock.");
+            Assert.Less(Vector3.Angle(a, weather.DisplaySunDirection), 0.5f);
+            Assert.AreNotEqual(rotation, sun.transform.rotation);
+            Assert.AreEqual(simSun, weather.SunDirection);
+            Assert.AreEqual(recomputes, weather.InsolationRecomputes, "The light of the display must not recompute the Insolation.");
+
+            // Through the evening, the intensity has no step, the light stays above the horizon, and the night is dark.
+            float start = _app.Scenario.Data.startSolarHour;
+            float before = full;
+            bool sawTwilight = false;
+            for (double hour = 17.0; hour <= 21.0; hour += 1.0 / 240.0)
+            {
+                weather.UpdateDisplaySun((hour - start) * 3600.0);
+                float y = weather.DisplaySunDirection.y;
+                Assert.GreaterOrEqual(weather.LightSunDirection.y, (float)WeatherEquations.MinLightSunY - 1e-4f);
+                Assert.Less(Vector3.Angle(-sun.transform.forward, weather.LightSunDirection), 0.1f);
+                Assert.LessOrEqual(sun.intensity, before + 1e-3f);
+                if (y >= WeatherEquations.MinLightSunY) Assert.AreEqual(full, sun.intensity, full * 1e-5f);
+                else if (y > WeatherEquations.NightSunY + 0.03)
+                {
+                    sawTwilight = true;
+                    Assert.Greater(sun.intensity, before * 0.8f, $"The intensity has a step at {hour:F2} h.");
+                }
+                // The Plants and the smoke get the light of the sun in the same share as the terrain.
+                Assert.AreEqual(weather.Twilight, sun.intensity / full, 0.03f * Mathf.Max(weather.Twilight, sun.intensity / full) + 1e-7f, "The directional light follows the twilight factor in steps of 2 percent.");
+                Assert.LessOrEqual(weather.GroundSunColor.maxColorComponent, sun.intensity + 1e-3f);
+                Assert.GreaterOrEqual(weather.AmbientSkyColor.b, WeatherModel.NightSkyColor.b - 1e-6f);
+                before = sun.intensity;
+            }
+            Assert.IsTrue(sawTwilight);
+            Assert.AreEqual(0f, sun.intensity, "The directional light must be off at night.");
+            Assert.AreEqual(0f, weather.GroundSunColor.maxColorComponent);
+            Assert.AreEqual(WeatherModel.NightSkyColor.b, weather.AmbientSkyColor.b, 1e-6f);
+            yield return null;
+        }
+
         [UnityTest]
         public IEnumerator ManualWeather_OverridesTheScenario_UntilScenarioWeatherReturns()
         {

@@ -58,7 +58,7 @@ Insolation = dni * max(0, dot(normal, sun)) * shadow
 2. The ray march must use 96 steps. The step length must start at 4 m and grow by 6 percent per step.
 3. `shadow` must be 0 when the terrain is above the ray at any step, and 1 otherwise.
 4. The Weather Model must recompute Insolation once per 300 simulated seconds.
-5. The Weather Model must set the HDRP directional light to the sun direction at each recompute.
+5. The Weather Model must set the HDRP directional light to the sun direction of the Sim Clock in each frame. The Insolation keeps its recompute interval. Decision D42 in `decisions.md` holds the rule for the light of the display.
 
 ### Fuel moisture
 

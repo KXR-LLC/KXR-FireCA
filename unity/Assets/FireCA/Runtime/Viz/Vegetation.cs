@@ -210,12 +210,11 @@ namespace FireCA
             if (++_frame % 20 == 0) RequestCounts();
 
             // 2. The light on the Plants: the sun, and the sky as in the Smoke Pass (decision D30).
-            Vector3 sun = _app.Weather.SunDirection;
-            Light light = _app.SunLight;
-            float day = Mathf.Clamp01(sun.y * 4f);
-            Color sunColor = light != null ? light.color.linear * light.intensity * Mathf.Clamp01(sun.y * 10f) : Color.black;
-            Color sky = Color.Lerp(SmokePass.NightSkyColor, new Color(3500f, 4200f, 5200f), day * day);
-            var sunDirection = new Vector4(sun.x, Mathf.Max(sun.y, 0.02f), sun.z, 0f);
+            // The values come from the Weather Model in each frame (decision D42).
+            Vector3 sun = _app.Weather.LightSunDirection;
+            Color sunColor = _app.Weather.GroundSunColor;
+            Color sky = _app.Weather.AmbientSkyColor;
+            var sunDirection = new Vector4(sun.x, sun.y, sun.z, 0f);
 
             float extent = grid.ExtentM;
             var bounds = new Bounds(new Vector3(extent * 0.5f, grid.WindBottomY + 2048f, extent * 0.5f), new Vector3(extent, 4096f, extent) * 1.2f);

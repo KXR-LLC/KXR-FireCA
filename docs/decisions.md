@@ -967,3 +967,31 @@ The benchmark of the Windows player at 2560 x 1440 on one RTX 5090 gives a behav
 
 - The help document states the values of the default Scenario for the aircraft times. A Scenario with other values in `resources` does not change the text.
 - A test cannot check that the help document matches the app. Rule 5 of "Help Panel" in `04-visualization.md` asks for a change of the help document with each change of a control.
+
+## D42: The light of the display from day to night
+
+**Question.** The user saw two faults in the evening. The change from daylight to night came in steps. During the change, the smoke and the Plants had a different light from the terrain: at 19:13 solar time on `south-canyon`, the Plants were bright green and the smoke was white over a black terrain. What light does the display get from day to night?
+
+**Answer.**
+
+1. The steps had one cause. The Weather Model set the directional light only at an Insolation recompute, which is once per 300 seconds of the Sim Clock. At a time scale of 60, the light moved once per 5 seconds.
+2. The Weather Model now sets the light of the display in each frame, from the Sim Clock value of the frame (`WeatherModel.UpdateDisplaySun`). The simulation keeps `SunDirection`, which changes with the Insolation, so the fire does not change.
+3. The different light had two causes. The first cause: the intensity of the directional light followed the direct irradiance of `03-weather-wind.md`, and the sky of HDRP dims and reddens the directional light again. The terrain and the sky were therefore dim with the sun 14 degrees above the horizon and black with the sun 1.5 degrees above it.
+4. The second cause: the Plants and the smoke had their own rule for the ambient light of the sky, which fell much later than the light on the terrain. The auto exposure of the camera then made them bright.
+5. The directional light now keeps its full intensity while the sine of the sun elevation is 0.06 or more (3.4 degrees). The sky of HDRP alone dims and reddens the light near the horizon.
+6. Below a sine of 0.06, the directional light keeps that elevation, and its intensity falls by the twilight factor. The twilight factor is 1 at a sine of 0.06 and 0 at a sine of -0.10 (5.7 degrees below the horizon). The fall is exponential, 4 decades over the range, so the auto exposure follows it at an even rate. A light that follows the sun to the horizon gives a bright yellow haze over the whole view, because the fog takes the color of the sky next to the sun.
+7. The Weather Model gives the Plants and the smoke the same light: the direction of the directional light, the intensity with the twilight factor, a transmittance of the air for red, green, and blue light (optical depths 0.10, 0.16, and 0.30 at the zenith), and an ambient light of the sky that carries the twilight factor. The night value of decision D30 stays.
+8. The equations are in `WeatherEquations.cs` (`TwilightFactor`, `SunTransmittance`, `DaySkyShare`). The simulation does not read them.
+9. A change of the directional light makes HDRP render its sky again, which costs about 0.7 ms. The Weather Model therefore moves the directional light when the sun has moved by 0.05 degrees, or when the intensity has changed by 2 percent. At a time scale of 60 that is 5 steps per second. The Plants and the smoke get the exact values in each frame.
+
+**Reason.** One rule for the terrain, the Plants, and the smoke keeps the three at one brightness, so the auto exposure cannot make one of them glow. The simulation needs the Insolation only each 300 seconds, and the display needs the light in each frame, so the two are now separate values.
+
+**Results.** In a run of `south-canyon` from 18:13 to 19:58 solar time with a fire, the terrain, the Plants, and the flames dim together, and the night is dark at 19:58. Before the change, the terrain was dim at 18:00 and black at 19:12, and the Plants were bright green at 19:12. Two EditMode tests and one PlayMode test cover the equations and the light. The 51 EditMode tests and the tests of the classes Weather (9), Vegetation (2), and Demo (2) pass.
+
+The benchmark of the Windows player on `synthetic-canyon-01` gives 160 frames/s at 60x, 72 frames/s at 240x, and 446 frames/s at 60x with the Map View as the Main View. The values before the change were 157, 75, and 461. With a new light in each frame, the values were 144, 65, and 349, which is the reason for the steps of answer 9.
+
+**Open points.**
+
+- The optical depths and the 4 decades are set by eye from captures. They are not fitted to the sky of HDRP.
+- The directional light does not go below 3.4 degrees, so the shadows of the last minutes before the night do not get longer.
+- The twilight ends at 5.7 degrees below the horizon. The terrain gets no light at night (decision D30).

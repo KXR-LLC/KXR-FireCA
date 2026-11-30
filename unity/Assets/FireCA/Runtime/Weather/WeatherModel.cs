@@ -81,6 +81,22 @@ namespace FireCA
         public double SolarHour => WeatherEquations.SolarHour(_data.startSolarHour, WeatherTime);
         /// <summary>The unit vector toward the sun at the last Insolation recompute, world axes.</summary>
         public Vector3 SunDirection { get; private set; } = Vector3.up;
+        /// <summary>The unit vector toward the sun at the Sim Clock value of the frame. The display reads it (decision D42).</summary>
+        public Vector3 DisplaySunDirection { get; private set; } = Vector3.up;
+        /// <summary>The direction toward the sun for the light: DisplaySunDirection, with an elevation that stays above the horizon.</summary>
+        public Vector3 LightSunDirection { get; private set; } = Vector3.up;
+        /// <summary>The share of the light that is left in the twilight, from 1 by day to 0 at night.</summary>
+        public float Twilight { get; private set; } = 1f;
+        /// <summary>The illuminance of the sun on the ground, lux, for the Plants and the smoke.</summary>
+        public Color GroundSunColor { get; private set; } = Color.black;
+        /// <summary>The luminance of the sky as ambient light, nits, for the Plants and the smoke.</summary>
+        public Color AmbientSkyColor { get; private set; } = NightSkyColor;
+
+        /// <summary>The ambient luminance at night, in nits (decision D30).</summary>
+        public static readonly Color NightSkyColor = new Color(0.25f, 0.30f, 0.42f);
+        /// <summary>The ambient luminance of the sky with a high sun, in nits.</summary>
+        public static readonly Color DaySkyColor = new Color(3500f, 4200f, 5200f);
+
         /// <summary>Air temperature and relative humidity at referenceElevationM, at the last update.</summary>
         public float ReferenceTempC { get; private set; }
         public float ReferenceRhPct { get; private set; }
@@ -283,16 +299,58 @@ namespace FireCA
             UpdateSunLight();
         }
 
-        void UpdateSunLight()
+        double _displaySeconds = double.NaN;
+
+        void UpdateSunLight() => UpdateDisplaySun(double.IsNaN(_displaySeconds) ? WeatherTime : _displaySeconds);
+
+        /// <summary>
+        /// Sets the light of the display for a Sim Clock value: the direction and the intensity of the directional
+        /// light, and the light on the Plants and the smoke. The app calls this in each frame, so the light moves
+        /// with no steps. The simulation keeps SunDirection, which changes with the Insolation (decision D42).
+        /// </summary>
+        public void UpdateDisplaySun(double simSeconds)
         {
+            if (_data == null) return;
+            _displaySeconds = simSeconds;
+            double solarHour = WeatherEquations.SolarHour(_data.startSolarHour, simSeconds);
+            WeatherEquations.SunDirection(_data.latitudeDeg, _data.dayOfYear, solarHour, out double sx, out double sy, out double sz);
+            DisplaySunDirection = new Vector3((float)sx, (float)sy, (float)sz);
+            // The sky of HDRP dims and reddens the directional light near the horizon. The light keeps its full
+            // intensity down to MinLightSunY. Below that, the light keeps its elevation and fades to 0.
+            Vector3 toSun = DisplaySunDirection;
+            float minY = (float)WeatherEquations.MinLightSunY;
+            if (toSun.y < minY)
+            {
+                var flat = new Vector2(toSun.x, toSun.z);
+                flat = flat.sqrMagnitude > 1e-8f ? flat.normalized * Mathf.Sqrt(1f - minY * minY) : new Vector2(Mathf.Sqrt(1f - minY * minY), 0f);
+                toSun = new Vector3(flat.x, minY, flat.y);
+            }
+            LightSunDirection = toSun;
+            Twilight = (float)WeatherEquations.TwilightFactor(sy);
+            float intensity = SunBaseIntensity * Twilight;
+            Color lightColor = SunLight != null ? SunLight.color.linear : Color.white;
+            GroundSunColor = new Color(
+                lightColor.r * intensity * (float)WeatherEquations.SunTransmittance(sy, WeatherEquations.TauRed),
+                lightColor.g * intensity * (float)WeatherEquations.SunTransmittance(sy, WeatherEquations.TauGreen),
+                lightColor.b * intensity * (float)WeatherEquations.SunTransmittance(sy, WeatherEquations.TauBlue));
+            AmbientSkyColor = NightSkyColor + DaySkyColor * ((float)WeatherEquations.DaySkyShare(sy) * Twilight);
             if (SunLight == null) return;
-            // The light keeps a small downward angle at night, and its intensity follows the direct irradiance.
-            Vector3 toSun = SunDirection;
-            if (toSun.y < 0.02f) toSun = new Vector3(toSun.x, 0.02f, toSun.z).normalized;
+            // A change of the light makes HDRP render its sky again, which costs about 0.7 ms. The light therefore
+            // moves in steps of 0.05 degrees, and its intensity in steps of 2 percent, which the eye does not see.
+            bool moved = Vector3.Dot(toSun, _appliedSun) < Mathf.Cos(LightStepDeg * Mathf.Deg2Rad);
+            bool dimmed = Mathf.Abs(intensity - _appliedIntensity) > 0.02f * Mathf.Max(intensity, _appliedIntensity)
+                || (intensity == 0f) != (_appliedIntensity == 0f) || (Twilight == 1f) != (_appliedIntensity == SunBaseIntensity);
+            if (!moved && !dimmed && !float.IsNaN(_appliedIntensity)) return;
+            _appliedSun = toSun;
+            _appliedIntensity = intensity;
             SunLight.transform.rotation = Quaternion.LookRotation(-toSun, Vector3.up);
-            float dni = (float)WeatherEquations.DirectNormalIrradiance(SunDirection.y);
-            SunLight.intensity = SunBaseIntensity * Mathf.Clamp01(dni / 1000f);
+            SunLight.intensity = intensity;
         }
+
+        /// <summary>The angle by which the sun moves before the directional light moves, degrees.</summary>
+        public const float LightStepDeg = 0.05f;
+        Vector3 _appliedSun = Vector3.zero;
+        float _appliedIntensity = float.NaN;
 
         void RunMoistureKernel(float dt)
         {

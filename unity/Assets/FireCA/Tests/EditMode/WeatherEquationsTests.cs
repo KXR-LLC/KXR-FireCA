@@ -42,6 +42,48 @@ namespace FireCA.Tests
             Assert.AreEqual(0.0, WeatherEquations.DirectNormalIrradiance(0.02));
         }
 
+        // The light of the display (docs/decisions.md, decision D42).
+        [Test]
+        public void TwilightFactor_IsOneByDay_ZeroAtNight_AndFallsWithNoStep()
+        {
+            Assert.AreEqual(1.0, WeatherEquations.TwilightFactor(1.0));
+            Assert.AreEqual(1.0, WeatherEquations.TwilightFactor(WeatherEquations.MinLightSunY));
+            Assert.AreEqual(0.0, WeatherEquations.TwilightFactor(WeatherEquations.NightSunY));
+            Assert.AreEqual(0.0, WeatherEquations.TwilightFactor(-1.0));
+            // In the twilight, the factor falls with the sun, and one small step of the sun changes it by a small ratio.
+            double before = 1.0;
+            for (double y = WeatherEquations.MinLightSunY; y > WeatherEquations.NightSunY + 0.03; y -= 0.0005)
+            {
+                double f = WeatherEquations.TwilightFactor(y);
+                Assert.LessOrEqual(f, before);
+                Assert.Greater(f, before * 0.9, $"The factor has a step at sunY {y}.");
+                before = f;
+            }
+            // Near the night, the value is small and goes to 0 with small steps.
+            for (double y = WeatherEquations.NightSunY + 0.03; y > WeatherEquations.NightSunY; y -= 0.0005)
+            {
+                double f = WeatherEquations.TwilightFactor(y);
+                Assert.LessOrEqual(f, before);
+                Assert.Less(before - f, 1e-3);
+                before = f;
+            }
+            Assert.Less(before, 1e-4);
+        }
+
+        [Test]
+        public void SunTransmittance_FallsTowardTheHorizon_AndBlueFallsMost()
+        {
+            double high = WeatherEquations.SunTransmittance(1.0, WeatherEquations.TauBlue);
+            double low = WeatherEquations.SunTransmittance(0.1, WeatherEquations.TauBlue);
+            Assert.AreEqual(System.Math.Exp(-WeatherEquations.TauBlue), high, 1e-12);
+            Assert.Less(low, high);
+            Assert.Less(WeatherEquations.SunTransmittance(0.1, WeatherEquations.TauBlue), WeatherEquations.SunTransmittance(0.1, WeatherEquations.TauRed));
+            // Below the lowest elevation of the light, the value stays.
+            Assert.AreEqual(WeatherEquations.SunTransmittance(WeatherEquations.MinLightSunY, 0.2), WeatherEquations.SunTransmittance(-0.5, 0.2), 1e-12);
+            Assert.AreEqual(1.0, WeatherEquations.DaySkyShare(0.5));
+            Assert.AreEqual(WeatherEquations.DaySkyShare(WeatherEquations.MinLightSunY), WeatherEquations.DaySkyShare(-0.2), 1e-12);
+        }
+
         [Test]
         public void AirTemperature_PeaksAt15_AndFallsWithElevation()
         {

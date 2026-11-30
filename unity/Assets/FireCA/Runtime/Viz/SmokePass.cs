@@ -18,7 +18,7 @@ namespace FireCA
         static readonly int SkyColorId = Shader.PropertyToID("_FireCA_SkyColor");
 
         /// <summary>The ambient luminance on the smoke at night, in nits.</summary>
-        public static readonly Color NightSkyColor = new Color(0.25f, 0.30f, 0.42f);
+        public static Color NightSkyColor => WeatherModel.NightSkyColor;
 
         // Unity does not allow the creation of a keyword while it loads the pass, so the first Execute creates it.
         GlobalKeyword _windNestKeyword;
@@ -34,17 +34,15 @@ namespace FireCA
             if (!app.SmokeVisible || app.SmokeDensity <= 0f) return;
 
             WeatherModel weather = app.Weather;
-            Vector3 sun = weather.SunDirection;
-            Light light = app.SunLight;
-            Color sunColor = light != null ? light.color.linear * light.intensity : Color.black;
-            // Ambient light on the smoke: a share of the sky by day, and the light of a night sky at night
-            // (docs/decisions.md, decision D30). The night value must stay near the light on the terrain, or the
-            // auto exposure of the camera makes the smoke glow.
-            float day = Mathf.Clamp01(sun.y * 4f);
-            Color sky = Color.Lerp(NightSkyColor, new Color(3500f, 4200f, 5200f), day * day);
+            // The Weather Model gives the light of the sun on the ground and the ambient light of the sky, with one
+            // rule for the terrain, the Plants, and the smoke (docs/decisions.md, decisions D30 and D42). The night
+            // value must stay near the light on the terrain, or the auto exposure of the camera makes the smoke glow.
+            Vector3 sun = weather.LightSunDirection;
+            Color sunColor = weather.GroundSunColor;
+            Color sky = weather.AmbientSkyColor;
 
             ctx.propertyBlock.SetVector(SmokeParamsId, new Vector4(app.SmokeDensity, Mathf.Clamp01(app.SmokeDarkness), Mathf.Clamp01(app.SmokeBillows), app.TurbulenceGain));
-            ctx.propertyBlock.SetVector(SunDirectionId, new Vector4(sun.x, Mathf.Max(sun.y, 0.02f), sun.z, 0f));
+            ctx.propertyBlock.SetVector(SunDirectionId, new Vector4(sun.x, sun.y, sun.z, 0f));
             ctx.propertyBlock.SetVector(SunColorId, sunColor);
             ctx.propertyBlock.SetVector(SkyColorId, sky);
             // The shader has one variant with the Wind Nest and one with no Wind Nest (decision D32).

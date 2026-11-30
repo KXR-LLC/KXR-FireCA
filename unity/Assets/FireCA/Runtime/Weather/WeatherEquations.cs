@@ -65,6 +65,47 @@ namespace FireCA
         public static double DirectNormalIrradiance(double sunY) =>
             sunY > 0.02 ? SolarConstantWm2 * Math.Pow(0.75, 1.0 / sunY) : 0.0;
 
+        // ---- the light of the display (docs/decisions.md, decision D42). The simulation does not read these values. ----
+
+        /// <summary>The lowest sine of the elevation of the directional light. Below it, the light keeps this elevation and fades.</summary>
+        public const double MinLightSunY = 0.06;
+        /// <summary>The sine of the sun elevation at which the night starts: the light of the sun is 0 at this value and below.</summary>
+        public const double NightSunY = -0.10;
+        /// <summary>The count of decades by which the light falls through the twilight.</summary>
+        public const double TwilightDecades = 4.0;
+
+        /// <summary>
+        /// The share of the light of the sun and the day sky that is left, from 1 with the sun at MinLightSunY or
+        /// above, to 0 at NightSunY. The fall is exponential, so the auto exposure of the camera follows it at an
+        /// even rate. sunY is the sine of the sun elevation.
+        /// </summary>
+        public static double TwilightFactor(double sunY)
+        {
+            if (sunY >= MinLightSunY) return 1.0;
+            if (sunY <= NightSunY) return 0.0;
+            double u = (MinLightSunY - sunY) / (MinLightSunY - NightSunY);
+            // The last part goes to exactly 0 with no step.
+            double e = Math.Min(1.0, (1.0 - u) / 0.15);
+            double end = e * e * (3.0 - 2.0 * e);
+            return Math.Pow(10.0, -TwilightDecades * u) * end;
+        }
+
+        /// <summary>The optical depth of the air at the zenith for red, green, and blue light, for the Plants and the smoke.</summary>
+        public const double TauRed = 0.10, TauGreen = 0.16, TauBlue = 0.30;
+
+        /// <summary>
+        /// The share of the direct light of the sun that reaches the ground, for one optical depth. The path
+        /// through the air is 1 / sunY, and the sun elevation does not go below MinLightSunY.
+        /// </summary>
+        public static double SunTransmittance(double sunY, double tau) => Math.Exp(-tau / Math.Max(sunY, MinLightSunY));
+
+        /// <summary>The share of the luminance of the day sky at a sun elevation, from 0 to 1.</summary>
+        public static double DaySkyShare(double sunY)
+        {
+            double day = Math.Min(1.0, Math.Max(sunY, MinLightSunY) * 4.0);
+            return day * day;
+        }
+
         /// <summary>Equilibrium moisture content, percent. H is relative humidity (percent). T is temperature (deg F).</summary>
         public static double EmcPct(double h, double t)
         {
