@@ -277,7 +277,7 @@ In Lesson Mode, the Step Scheduler advances the simulation in Ticks. One Tick ru
 | `lessonTickBudget` | 4 Ticks per frame |
 | `lessonSeed` | 1 |
 
-1. In each frame, the Step Scheduler must run whole Ticks only, up to `lessonTickBudget`.
+1. In each frame, the Step Scheduler must run whole Ticks only, up to `lessonTickBudget` and up to the time budget of decision D44. The count of Ticks in a frame does not change the result of a run.
 2. The spin-up must run exactly `spinUpSteps` Wind steps before Tick 0.
 3. A Fire step in Lesson Mode must not use the value `rMax`.
 4. The Stats HUD must show a warning count: the number of Fire steps in which a fire front could cross more than one cell (`rMax * step size` over 2 m).

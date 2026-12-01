@@ -69,6 +69,48 @@ namespace FireCA
         public int TicksThisFrame { get; private set; }
         double _tickDebt;
 
+        // ---- the simulation time budget (docs/decisions.md, decision D44) ----
+
+        public const float DefaultSimBudgetMs = 24f;
+        public const float MinSimBudgetMs = 8f;
+        public const float MaxSimBudgetMs = 100f;
+        /// <summary>
+        /// The GPU time that the solver steps of one frame can take, ms. The Step Scheduler runs fewer Ticks or
+        /// Wind steps in a frame when the GPU needs longer for them, so a slow GPU keeps its frame rate and runs
+        /// at a lower time scale.
+        /// </summary>
+        public float SimBudgetMs = DefaultSimBudgetMs;
+        /// <summary>The measured time of one Tick of Lesson Mode, ms. 0 before the first measurement.</summary>
+        public float TickMs { get; private set; }
+        /// <summary>The measured time of one Wind step outside Lesson Mode, with the steps of the Wind Nest, ms. 0 before the first measurement.</summary>
+        public float WindStepMs { get; private set; }
+        /// <summary>True when the last frame ran fewer steps than the step budget because of the time budget.</summary>
+        public bool TimeBudgetSpent { get; private set; }
+        /// <summary>Outside Lesson Mode on a platform with no GPU timer, the Step Scheduler measures the time of a Wind step once per this many frames with Wind steps.</summary>
+        public const int MeasureIntervalFrames = 90;
+        float _credit;
+        int _framesSinceMeasure = MeasureIntervalFrames;
+        readonly System.Diagnostics.Stopwatch _stepWatch = new System.Diagnostics.Stopwatch();
+
+        // The count of steps that the time budget allows in this frame. Each frame adds the budget to a credit, and
+        // a step takes its measured time from the credit. A step that needs longer than the budget runs once per
+        // some frames. Before the first measurement, the count is the step budget.
+        int StepsInTimeBudget(float stepMs, int wanted, int stepBudget)
+        {
+            int most = System.Math.Min(wanted, stepBudget);
+            TimeBudgetSpent = false;
+            if (most <= 0) return 0;
+            if (stepMs <= 0f) return most;
+            float budget = Mathf.Clamp(SimBudgetMs, MinSimBudgetMs, MaxSimBudgetMs);
+            _credit = Mathf.Min(_credit + budget, Mathf.Max(budget, stepMs));
+            int steps = Mathf.Min(most, Mathf.FloorToInt(_credit / stepMs + 1.0e-4f));
+            _credit -= steps * stepMs;
+            TimeBudgetSpent = steps < most;
+            return steps;
+        }
+
+        static float Smooth(float old, float value) => old <= 0f ? value : Mathf.Lerp(old, value, 0.2f);
+
         /// <summary>Runs one Tick of the fixed schedule.</summary>
         public void RunTick()
         {
@@ -140,9 +182,15 @@ namespace FireCA
             double room = PauseTime - _clock.Seconds;
             int allowed = double.IsPositiveInfinity(room) ? LessonTickBudget : (int)System.Math.Min(LessonTickBudget, System.Math.Ceiling(room / dt - 1.0e-9));
             int ticks = 0;
+            // The time budget: the Ticks of this frame, from the measured time of one Tick.
+            int wanted = _clock.Playing ? (int)System.Math.Min(allowed, System.Math.Floor(_tickDebt / dt + 1.0e-9)) : 0;
+            int inBudget = StepsInTimeBudget(TickMs, wanted, LessonTickBudget);
+            // The GPU finishes the display of the last frame first, so the measurement holds the Ticks only.
+            if (inBudget > 0) _spread.WaitForGpu();
+            _stepWatch.Restart();
             _windSampler.Begin();
             _fireSampler.Begin();
-            while (_clock.Playing && _tickDebt >= dt && ticks < allowed)
+            while (_clock.Playing && _tickDebt >= dt && ticks < inBudget)
             {
                 RunTick();
                 _tickDebt -= dt;
@@ -150,15 +198,20 @@ namespace FireCA
             }
             _fireSampler.End();
             _windSampler.End();
-            // A frame that spends the budget drops the rest of its time, so the debt does not grow.
-            if (ticks >= LessonTickBudget) _tickDebt = System.Math.Min(_tickDebt, dt);
+            if (ticks > 0)
+            {
+                _spread.WaitForGpu();
+                TickMs = Smooth(TickMs, (float)_stepWatch.Elapsed.TotalMilliseconds / ticks);
+            }
+            // A frame that spends a budget drops the rest of its time, so the debt does not grow.
+            if (ticks >= LessonTickBudget || TimeBudgetSpent) _tickDebt = System.Math.Min(_tickDebt, dt);
             TicksThisFrame = ticks;
             WindStepsThisFrame = _wind != null && _wind.Enabled ? ticks : 0;
             FireStepsThisFrame = ticks * LessonFireSteps;
             // The sampler times hold both solvers in Lesson Mode, so the Stats HUD shows no time per step.
             _windStepsLastFrame = 0;
             _stepsLastFrame = 0;
-            WindBudgetSpent = FireBudgetSpent = ticks >= LessonTickBudget && _clock.Playing;
+            WindBudgetSpent = FireBudgetSpent = (ticks >= LessonTickBudget || TimeBudgetSpent) && _clock.Playing;
             _clock.Advance(_clock.Seconds, frameSeconds, ticks * dt);
 
             if (_clock.Playing && _clock.Seconds >= PauseTime - 1.0e-6)
@@ -278,13 +331,32 @@ namespace FireCA
             int windSteps = 0;
             if (_wind != null && _wind.Enabled)
             {
+                // The time budget: the Wind steps of this frame, from the measured time of one Wind step.
+                int wanted = (int)System.Math.Min(WindStepBudget, System.Math.Ceiling((target - _wind.WindTime) / _wind.DtWind - 1.0e-9));
+                int inBudget = StepsInTimeBudget(WindStepMs, wanted, WindStepBudget);
+                // The time of one Wind step comes from the GPU timer of the platform. On a platform with no GPU
+                // timer, the Step Scheduler waits for the GPU before and after the Wind steps once per some frames
+                // and takes the time. The other frames do not wait.
+                if (WindStepGpuMs > 0f) WindStepMs = WindStepGpuMs;
+                bool measure = WindStepGpuMs <= 0f && inBudget > 0 && ++_framesSinceMeasure >= MeasureIntervalFrames;
+                if (measure)
+                {
+                    _spread.WaitForGpu();
+                    _stepWatch.Restart();
+                }
                 _windSampler.Begin();
-                while (_wind.WindTime < target && windSteps < WindStepBudget)
+                while (_wind.WindTime < target && windSteps < inBudget)
                 {
                     _wind.Step();
                     windSteps++;
                 }
                 _windSampler.End();
+                if (measure && windSteps > 0)
+                {
+                    _spread.WaitForGpu();
+                    WindStepMs = Smooth(WindStepMs, (float)_stepWatch.Elapsed.TotalMilliseconds / windSteps);
+                    _framesSinceMeasure = 0;
+                }
                 // 3. If the budget is spent, the Sim Clock stops at the wind time.
                 WindBudgetSpent = _wind.WindTime < target;
                 if (WindBudgetSpent) target = _wind.WindTime;

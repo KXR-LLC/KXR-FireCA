@@ -21,6 +21,7 @@ Add `-logFile <path>` to each command, so each test has its own log file. Withou
 | `-firecaDiag 1` | Writes one log line for each frame of the spin-up, and for the first 900 frames after the spin-up. The app waits for the GPU before each line. |
 | `-firecaDiag 2` | Does the work of level 1. Also writes one line after each compute kernel of the Wind Solver, for the first 400 kernels. |
 | `-spinUpStepsPerFrame <N>` | Sets the count of Wind steps in each frame of the spin-up, from 1 to 60. The default is 6. |
+| `-simBudgetMs <N>` | Sets the time budget for the solver steps of one frame, from 8 to 100 ms. The default is 24 (decision D44). |
 | `-lessonMode 0` | Starts with Lesson Mode off. |
 | `-windSolver 0` | Starts with the Wind Solver off. The spin-up does not run. |
 | `-smoke 0` | Starts with the smoke off. |

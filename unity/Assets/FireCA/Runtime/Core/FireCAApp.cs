@@ -91,6 +91,21 @@ namespace FireCA
         }
         float _advectionSharpness = WindSolver.DefaultAdvectionSharpness;
 
+        /// <summary>
+        /// The GPU time that the solver steps of one frame can take, ms (decision D44). A lower value gives a higher
+        /// frame rate and a lower time scale on a GPU that cannot hold the requested time scale.
+        /// </summary>
+        public float SimBudgetMs
+        {
+            get => _simBudgetMs;
+            set
+            {
+                _simBudgetMs = Mathf.Clamp(value, StepScheduler.MinSimBudgetMs, StepScheduler.MaxSimBudgetMs);
+                if (Scheduler != null) Scheduler.SimBudgetMs = _simBudgetMs;
+            }
+        }
+        float _simBudgetMs = StepScheduler.DefaultSimBudgetMs;
+
         /// <summary>The vorticity confinement factor of the Wind Solver (decision D31). The value 0 turns the force off.</summary>
         public float VorticityConfinement
         {
@@ -425,6 +440,7 @@ namespace FireCA
             // The simulation keeps running when the window does not have the focus.
             Application.runInBackground = true;
             StartupDiagnostics.ApplyAtAwake(this);
+            if (float.TryParse(CommandLine.Value("-simBudgetMs"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float simBudget)) SimBudgetMs = simBudget;
             Overlays = new Overlays();
             if (sunLight == null) sunLight = RenderSettings.sun;
             if (sunLight != null) _sunBaseIntensity = sunLight.intensity;
@@ -586,6 +602,7 @@ namespace FireCA
             {
                 LessonMode = _lessonMode, TickStart = OnTickStart, IgnitionApplied = PlaceWindNestAtIgnition,
             };
+            Scheduler.SimBudgetMs = _simBudgetMs;
             StartupDiagnostics.Configure(Scheduler);
             // A Scenario load starts a new run: the Action Log is empty, and no replay runs.
             Actions.Clear();

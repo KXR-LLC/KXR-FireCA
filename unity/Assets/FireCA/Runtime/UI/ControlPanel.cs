@@ -626,6 +626,9 @@ namespace FireCA
                 _app.AdvectionSharpness, Fixed2, v => _app.AdvectionSharpness = v);
             Slider(columns[1], "Vorticity confinement (0 turns the force off)", "vorticity-confinement", 0f, WindSolver.MaxVorticityConfinement,
                 _app.VorticityConfinement, v => v.ToString("F3"), v => _app.VorticityConfinement = v);
+            Slider(columns[1], "Simulation time in one frame (ms)", "sim-budget", StepScheduler.MinSimBudgetMs, StepScheduler.MaxSimBudgetMs,
+                _app.SimBudgetMs, Fixed0, v => _app.SimBudgetMs = v, 1f);
+            columns[1].Add(UiStyle.Text_("A lower value gives a higher frame rate and a lower time scale.", "fc-help"));
             Group(columns[1], "Wind Nest");
             Switch(columns[1], "Wind Nest (finer wind around the fire)", "wind-nest", _app.WindNestEnabled, on => _app.WindNestEnabled = on);
             Slider(columns[1], "Cell size, for the next placement", "wind-nest-cell-size", WindNest.MinCellSizeM, WindNest.MaxCellSizeM,

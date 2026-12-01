@@ -998,7 +998,7 @@ The benchmark of the Windows player on `synthetic-canyon-01` gives 160 frames/s 
 
 ## D43: The startup diagnostics
 
-**Question.** The Windows player of release 0.5.1 stops at startup on a laptop with an RTX 5070 Ti Laptop GPU, with the Direct3D 12 error `887a0006` (`DXGI_ERROR_DEVICE_HUNG`). The crash comes immediately after the Scenario load. The Direct3D 12 debug layer did not start on that computer, so the log does not show the GPU work that failed. The crash does not occur on the RTX 5090 of the build computer. How can a tester find the part of the app that fails?
+**Question.** The Windows player of release 0.5.1 stops at startup on a laptop with an RTX 5070 Ti Laptop GPU, with the Direct3D 12 error `887a0006` (`DXGI_ERROR_DEVICE_HUNG`). The crash comes immediately after the Scenario load. The Direct3D 12 debug layer did not start on that computer, so the log does not show the GPU work that failed. The crash at startup does not occur on the RTX 5090 of the build computer. The same error did occur there twice in the Unity Editor, in a test that sends 600 Wind steps in one frame (decisions D38 and D40). How can a tester find the part of the app that fails?
 
 **Answer.**
 
@@ -1017,3 +1017,42 @@ The benchmark of the Windows player on `synthetic-canyon-01` gives 160 frames/s 
 - The cause of the crash on the RTX 5070 Ti Laptop GPU is not known. The driver of that computer, 32.0.16.2140, is from a newer branch than the driver of the build computer, 610.88.
 - Level 2 follows the kernels of the Wind Solver only. The Spread Solver, the Vegetation, and the display have the frame lines and the arguments that turn them off.
 - The diagnostics are not tested on a computer that has the crash.
+
+## D44: The time budget of the Step Scheduler
+
+**Question.** The player ran at about 15 frames/s on a Linux computer with an RTX PRO 4000 Blackwell GPU. The Step Scheduler has step budgets: 4 Wind steps per frame, or 4 Ticks per frame in Lesson Mode. A GPU that cannot hold the requested time scale spends the step budget in each frame, so the frame rate falls with the speed of the GPU. On the RTX 5090, Lesson Mode at 240x with the Wind Nest gives 15 frames/s for that reason. How does the Step Scheduler keep the frame rate on a slower GPU?
+
+**Answer.**
+
+1. The Step Scheduler has a time budget for the solver steps of one frame, `SimBudgetMs`. The default is 24 ms, and the range is 8 ms to 100 ms.
+2. The Step Scheduler measures the time of one step. A step is one Tick in Lesson Mode, and one Wind step with the steps of the Wind Nest outside Lesson Mode. Lesson Mode waits for the GPU before the Ticks of a frame and after them, and takes the time. It waits for the GPU in each frame in any case (decision D38). Outside Lesson Mode, the time comes from the GPU timer of the platform, the same value that the Stats HUD shows. On a platform with no GPU timer, the Step Scheduler waits for the GPU before and after the Wind steps once per 90 frames with Wind steps.
+3. Each frame adds the time budget to a credit. A step takes its measured time from the credit. The count of steps in a frame is the credit over the time of a step, rounded down, and at most the step budget. The credit holds at most the larger of the time budget and the time of one step, so a step that needs longer than the time budget runs once per some frames.
+4. Before the first measurement, the count is the step budget, as before.
+5. The steps that do not fit are dropped, as with a spent step budget: the Sim Clock runs at a lower achieved time scale.
+6. In Lesson Mode, the count of Ticks in a frame does not change a Tick, so a run stays repeatable.
+7. The Weather, Wind, Fire tab has the slider "Simulation time in one frame (ms)". The argument `-simBudgetMs <N>` sets the value at startup.
+8. The default of 24 ms holds 4 Wind steps of the Wind Grid alone on the RTX 5090, at 5.7 ms each. The performance targets of M5 do not change.
+
+**Reason.** A viewer notices a low frame rate before a low time scale: the camera and the Control Panel answer slowly. The step budgets are counts, and a count does not know the speed of the GPU. A budget in time does.
+
+**Results.** In the Unity Editor at 1920 x 1080 on the RTX 5090, on `south-canyon` with the Vegetation:
+
+| Case | Before: frame rate, achieved time scale | With the time budget |
+|---|---|---|
+| Lesson Mode, 60x, Wind Nest | 91 frames/s, 60x | 85 frames/s, 60x |
+| Lesson Mode, 240x, Wind Nest | 15 frames/s, 122x | 46 frames/s, 90x |
+| Lesson Mode, 240x, no Wind Nest | 29 frames/s | 33 frames/s, 194x |
+| Normal mode, 1000x, Wind Nest | 18 frames/s, 145x | 58 frames/s, 117x |
+| Normal mode, 1000x, no Wind Nest | 41 frames/s, 235x | 44 frames/s, 259x |
+| Lesson Mode, 60x, Wind Nest, time budget of 8 ms | not measured | 86 frames/s, 50x |
+
+The measured time of a Tick with the Wind Nest is 14.6 ms, and 7.5 ms with no Wind Nest. The last row stands for a GPU that is 3 times slower.
+
+The benchmark of the Windows player on `synthetic-canyon-01`, with no Wind Nest, gives 155 frames/s at 60x and 69 frames/s at 240x with an achieved time scale of 240x, as before. Lesson Mode at 240x gives 37 frames/s with an achieved time scale of 219x. The values before were 30 frames/s and 239x. The 116 PlayMode tests and the 51 EditMode tests pass.
+
+**Open points.**
+
+- The time budget is not yet tested on the RTX PRO 4000 Blackwell GPU. The cause of the 15 frames/s on that computer is not proven.
+- A step that needs longer than the time budget makes one long frame among short frames. The Ticks are not divided over frames, because a user action between the parts of a Tick would change the result of a replay.
+- The time budget does not cover the Fire steps outside Lesson Mode, the spin-up, or the display. From the Overview preset, the Vegetation draws 190,097 Plants at the far level of detail and takes about 1.8 ms on the RTX 5090.
+- It is not known if the Linux player has a GPU timer. With no GPU timer, a measurement makes one frame in 90 wait for the GPU.

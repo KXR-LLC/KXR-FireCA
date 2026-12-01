@@ -140,6 +140,8 @@ The Step Scheduler runs the steps below in each frame, in the order given.
 
 The Stats HUD will show the requested time scale and the achieved time scale. The two values differ when a step budget is spent.
 
+The Step Scheduler also has a time budget for the solver steps of one frame, with a default of 24 ms. It measures the time of a Wind step and of a Tick on the GPU, and runs fewer of them in a frame when they need longer than the time budget (decision D44 in `decisions.md`).
+
 ### Lesson Mode
 
 In Lesson Mode, the Step Scheduler runs a fixed schedule in place of the steps above (`06-instruction-tools.md`, decision D38 in `decisions.md`). The Step Scheduler runs whole Ticks only, at most 4 Ticks per frame. One Tick is `dtWind` (2 s) of the Sim Clock, and one Tick runs the steps below, in the order given.
