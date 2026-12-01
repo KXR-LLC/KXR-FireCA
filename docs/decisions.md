@@ -1056,3 +1056,35 @@ The benchmark of the Windows player on `synthetic-canyon-01`, with no Wind Nest,
 - A step that needs longer than the time budget makes one long frame among short frames. The Ticks are not divided over frames, because a user action between the parts of a Tick would change the result of a replay.
 - The time budget does not cover the Fire steps outside Lesson Mode, the spin-up, or the display. From the Overview preset, the Vegetation draws 190,097 Plants at the far level of detail and takes about 1.8 ms on the RTX 5090.
 - It is not known if the Linux player has a GPU timer. With no GPU timer, a measurement makes one frame in 90 wait for the GPU.
+
+## D45: Wind Particles with trails
+
+**Question.** The team saw the Wind Particles only at night, and at night the 2,000,000 particles hid the terrain. The user asked for fewer particles that tell more, with a tail that fades behind each particle. How do the Wind Particles work now?
+
+**Answer.**
+
+1. The term stays Wind Particles. The default count is 5,000, and the range is 1,000 to 100,000. The count was 2,000,000.
+2. The cause of the old fault was the blend. The streaks added their light to the picture. Light on sunlit terrain shows little, and 2,000,000 streaks on dark terrain add up to white. The ribbons use a normal alpha blend.
+3. Each particle has a trail: its positions at the last 16 sample times, in a second buffer. A sample time comes once per 0.1 s of real time, so a trail holds 1.6 s. The entries are a ring, and one index for all particles marks the newest entry.
+4. A particle draws as a ribbon of 16 segments from the particle to the oldest entry. The last point moves from the oldest entry to the entry before it between two sample times, so the tail does not jump.
+5. A ribbon is opaque at the head and fades to nothing at the tail, so the bright end is the front. The ribbon narrows to 45 percent of its width at the tail.
+6. A ribbon has a bright core and a dark edge. The dark edge shows the ribbon over bright terrain, and the bright core shows it over dark terrain. The width at the head is 10 m, and at least 5 pixels.
+7. The color is the wind speed from 0 to 20 m/s: pale blue, white, yellow, orange. The color map of the Surface wind Overlay is too dark at its low end for a thin ribbon, so the ribbons have their own colors. The switch "Color by rising and sinking air" colors a ribbon by the vertical wind: blue for 3 m/s down, white for level flow, orange for 3 m/s up.
+8. The brightness of a ribbon is 4 by day and 1 at night, with a blend from the elevation of the sun and the twilight factor of decision D42.
+9. A particle lives 14 s. A new particle starts with a trail of no length, and a segment of no length is not drawn.
+10. With a Wind Nest, 25 percent of the particles spawn over the box of the Wind Nest, so the air near the fire has more ribbons.
+11. The Display tab has the switch "Wind Particles", the sliders "Particle count", "Particle width", and "Particle opacity", and the switch "Color by rising and sinking air".
+
+**Reason.** A ribbon with a faded tail shows the direction and the path of the air in one picture, with no motion. A few thousand ribbons leave the terrain in view. The trail is a real path of the particle, so a ribbon bends where the wind bends around a ridge.
+
+**Results.** In captures of the Overview on `south-canyon` at 12:00 and at 22:00 solar time, the ribbons and the direction of the wind are clear, and the ribbons bend around the ridges. The buffers use 1.4 MB, down from 61 MB. In the tests, 99.9 percent of the particles with a whole trail have the trail behind the head, the mean trail is 239 m long, and the longest segment is 50 m. With a Wind Nest, 29.0 percent of the particles are over the box, which is 7.9 percent of the area. The 120 PlayMode tests and the 51 EditMode tests pass.
+
+The benchmark of the Windows player at 2560 x 1440 on one RTX 5090, on `synthetic-canyon-01`: the paused frame rate from the Overview preset is 548 frames/s, up from 353 frames/s with 2,000,000 particles. With the Wind Particles off, it is 558 frames/s, so the ribbons take about 0.03 ms. The frame rate at 60x is 185 frames/s, up from 155 frames/s. At 240x it is 103 frames/s, up from 69 frames/s.
+
+**Open points.**
+
+- The values of the brightness, the width, and the count are set by eye from captures of the Overview on `south-canyon`.
+- The ribbons are not yet seen in motion by a person.
+- A ribbon has no arrow head. The bright end is the front.
+- The particle speed scale of 30 stays, so a ribbon is 30 times longer than the path of the air in 1.6 s.
+- The terrain is black at night (decision D30), so the ribbons are the only picture of the terrain shape at night.

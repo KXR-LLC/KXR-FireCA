@@ -1,6 +1,7 @@
 // Wind Particles: GPU particles that trace the wind field. See docs/04-visualization.md.
 // The particles move with the Velocity of the Wind Grid, multiplied by particleSpeedScale.
 // The motion uses real time, so the Sim Clock time scale does not change the particle speed.
+// Each particle has a trail: the positions of the particle at the last sample times (docs/decisions.md, decision D45).
 
 #pragma kernel UpdateKernel
 
@@ -40,6 +41,13 @@ Texture2D<float> _GroundHeight;
 SamplerState fireca_linear_clamp_sampler;
 
 RWStructuredBuffer<Particle> _Particles;
+// The trail of particle i is the _TrailPoints entries from i * _TrailPoints. xyz: world position, w: wind speed (m/s).
+// The entries are a ring: _TrailHead is the index of the newest entry.
+RWStructuredBuffer<float4> _Trail;
+int _TrailPoints;
+int _TrailHead;
+int _RecordTrail;           // 1 in a frame that writes a new entry of the trail
+float _NestShare;           // the share of the particles that spawn in the box of the Wind Nest
 
 float3 GridExtent() { return float3(_WindGridSizeX, _WindGridSizeY, _WindGridSizeZ) * _WindCellSize; }
 
@@ -110,16 +118,27 @@ void UpdateKernel(uint3 id : SV_DispatchThreadID)
 
     if (dead)
     {
-        // Spawn at a random position over the Fire Grid area, with more particles near the ground.
+        // Spawn at a random position over the Fire Grid area, with more particles near the ground. With a Wind
+        // Nest, a share of the particles spawn over the box of the Wind Nest, where the fire is.
         uint state = Hash(id.x * 2654435761u + _Seed);
         float x = Random(state) * extent.x, z = Random(state) * extent.z;
         float r = Random(state);
         float height = _MinHeightM + (_MaxHeightM - _MinHeightM) * r * r;
+        bool inNest = _NestGrid.w > 0.0 && (Hash(id.x * 40503u + 17u) & 0xFFFFu) / 65536.0 < _NestShare;
+        if (inNest)
+        {
+            x = _NestOrigin.x + Random(state) * _NestGrid.x * _NestGrid.w;
+            z = _NestOrigin.z + Random(state) * _NestGrid.z * _NestGrid.w;
+            height = _MinHeightM * 0.5 + 0.6 * (_MaxHeightM - _MinHeightM) * r * r;
+        }
         float ground = _GroundHeight.SampleLevel(fireca_linear_clamp_sampler, float2(x, z) / extent.xz, 0);
         position = float3(x, ground + height, z);
         // The first spawn spreads the ages, so the particles do not all end in the same frame.
         age = spawned ? 0.0 : Random(state) * _LifeS;
         local = position - float3(0.0, _WindBottomY, 0.0);
+        // A new particle has a trail of no length.
+        for (int k = 0; k < _TrailPoints; k++)
+            _Trail[id.x * _TrailPoints + k] = float4(position, 0.0);
     }
 
     float3 velocity = SampleVelocity(local);
@@ -135,6 +154,9 @@ void UpdateKernel(uint3 id : SV_DispatchThreadID)
             speed = lerp(speed, _NestTurbulence.SampleLevel(fireca_linear_clamp_sampler, nestLocal / (_NestGrid.xyz * _NestGrid.w), 0).w, nestWeight);
         velocity += _TurbulenceGain * speed * FireCA_TurbulenceField(position, _TurbulenceTime);
     }
+    // The trail takes the position before the move.
+    if (_RecordTrail != 0)
+        _Trail[id.x * _TrailPoints + _TrailHead] = float4(position, length(velocity));
     position += velocity * _SpeedScale * _DeltaTime;
     p.positionAge = float4(position, age);
     p.velocitySeed = float4(velocity, 1.0);

@@ -92,16 +92,17 @@ The Smoke Pass can render at half resolution with a depth-aware upsample if the 
 
 ## Wind Particles
 
-Wind Particles are a VFX Graph effect that samples the Velocity texture of the Wind Grid.
+Wind Particles are GPU particles that sample the Velocity texture of the Wind Grid. Each particle draws as a ribbon along its trail. Decision D45 in `decisions.md` holds the design, and `09-milestone-m15.md` holds the acceptance criteria.
 
-1. Spawn particles at random positions over the Fire Grid area.
+1. Spawn particles at random positions over the Fire Grid area. With a Wind Nest, spawn 25 percent of the particles over the box of the Wind Nest.
 2. Spawn each particle at a height above the ground between 10 m and 400 m, with more particles near the ground.
 3. Move each particle with the Velocity sample at the position of the particle. Add the turbulence of decision D31 in `decisions.md`. Inside the box of the Wind Nest, use the Velocity of the Wind Nest (decision D32).
 4. Multiply the particle motion by `particleSpeedScale`, with a default of 30. The Sim Clock time scale must not change the particle speed.
-5. Draw each particle as a streak along the velocity of the particle.
-6. Color each particle by wind speed with the Surface wind Overlay color map.
-7. Remove a particle after 20 seconds, when the particle leaves the Wind Grid, or when the particle enters a solid cell.
-8. Provide a particle count setting with a default of 2,000,000 and an on-off toggle in the Control Panel.
+5. Keep a trail of each particle: its positions at the last 16 sample times, with 0.1 s of real time between two samples.
+6. Draw each particle as a ribbon along its trail. The ribbon is opaque at the head and fades to nothing at the tail. The ribbon has a bright core and a dark edge, and uses a normal alpha blend.
+7. Color each ribbon by wind speed from 0 to 20 m/s: pale blue, white, yellow, orange. A switch colors the ribbon by the vertical wind in place of the speed: blue for sinking air, white for level flow, orange for rising air.
+8. Remove a particle after 14 seconds, when the particle leaves the Wind Grid, or when the particle enters a solid cell. A new particle starts with a trail of no length.
+9. Provide a particle count setting with a default of 5,000 and an on-off toggle in the Control Panel. Provide settings for the width and the opacity of a ribbon.
 
 The speed scale exists because real wind crosses an 8 km view too slowly to read. The scale also keeps the wind visible while the Sim Clock is paused.
 
@@ -200,7 +201,7 @@ The Control Panel is a panel under the Tool Bar. The Control Panel is closed at 
 | Display | Overlay | Overlay list, Overlay opacity, fuel color smoothing, Ground Image opacity |
 | Display | Vegetation | Vegetation switch, density, draw distance, effects switch, shadow switch |
 | Display | Smoke | Smoke switch, density, darkness, billows, turbulence |
-| Display | Wind Particles | Wind Particles switch, count, size |
+| Display | Wind Particles | Wind Particles switch, count, width, opacity, color by rising and sinking air |
 | Display | Units and scale | Unit System switch (SI or US fire units), Presentation scale (1.0 to 2.0) |
 | Display | Map | Map Overlay list, Map Overlay opacity, and a switch each for the contour lines, the Ghost Run, the Surface Wind arrows, and the map furniture |
 

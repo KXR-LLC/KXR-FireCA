@@ -740,9 +740,12 @@ namespace FireCA
                 Group(columns[2], "Wind Particles");
                 Switch(columns[2], "Wind Particles", "wind-particles", particles.Visible, on => particles.Visible = on);
                 Slider(columns[2], "Particle count", "wind-particle-count", WindParticles.MinCount, WindParticles.MaxCount, particles.Count,
-                    v => v.ToString("N0"), v => particles.SetCount(Mathf.RoundToInt(v)), 100000f);
-                Slider(columns[2], "Particle size", "wind-particle-size", 0f, WindParticles.MaxSizeM, particles.SizeM,
+                    v => v.ToString("N0"), v => particles.SetCount(Mathf.RoundToInt(v)), 1000f);
+                Slider(columns[2], "Particle width", "wind-particle-size", 0f, WindParticles.MaxSizeM, particles.SizeM,
                     v => v.ToString("F1") + " m", v => particles.SetSize(v));
+                Slider(columns[2], "Particle opacity", "wind-particle-opacity", 0.1f, 1f, particles.Opacity, Fixed2, v => particles.Opacity = v);
+                Switch(columns[2], "Color by rising and sinking air", "wind-particle-vertical", particles.Color == WindParticles.ColorMode.Vertical,
+                    on => particles.Color = on ? WindParticles.ColorMode.Vertical : WindParticles.ColorMode.Speed);
             }
 
             if (_map != null)

@@ -5,15 +5,22 @@ namespace FireCA
 {
     /// <summary>
     /// Wind Particles: GPU particles that trace the wind field (docs/04-visualization.md).
-    /// A compute kernel moves the particles with the Velocity of the Wind Grid. A procedural draw renders each particle
-    /// as a streak. See docs/decisions.md, decision D21, for the reason that the effect is not a VFX Graph asset.
+    /// A compute kernel moves the particles with the Velocity of the Wind Grid and keeps a trail of each particle.
+    /// A procedural draw renders each particle as a ribbon along its trail (docs/decisions.md, decision D45).
+    /// See decision D21 for the reason that the effect is not a VFX Graph asset.
     /// </summary>
     public sealed class WindParticles : MonoBehaviour
     {
-        public const int DefaultCount = 2000000;
-        public const int MinCount = 100000;
-        public const int MaxCount = 4000000;
+        public const int DefaultCount = 5000;
+        public const int MinCount = 1000;
+        public const int MaxCount = 100000;
         const int Stride = 8 * sizeof(float);
+        /// <summary>The count of entries in the trail of one particle. A ribbon has this many segments.</summary>
+        public const int TrailPoints = 16;
+        /// <summary>The real time between two entries of a trail, s. A trail holds TrailPoints times this value.</summary>
+        public const float TrailIntervalS = 0.1f;
+        /// <summary>With a Wind Nest, this share of the particles spawn over the box of the Wind Nest.</summary>
+        public const float NestShare = 0.25f;
 
         [SerializeField] ComputeShader particleCompute;
         [SerializeField] Material particleMaterial;
@@ -21,16 +28,33 @@ namespace FireCA
         /// <summary>Multiplier on the particle motion. The Sim Clock time scale does not change the particle speed.</summary>
         public float ParticleSpeedScale = 30f;
         /// <summary>A particle is removed after this many seconds.</summary>
-        public float LifeS = 20f;
+        public float LifeS = 14f;
         public float MinHeightM = 10f;
         public float MaxHeightM = 400f;
-        /// <summary>Brightness of one streak. The streaks add up where many particles overlap.</summary>
-        public float Brightness = 0.28f;
+        /// <summary>
+        /// Brightness of the color of a ribbon by day and at night. The value by day must stand out over sunlit
+        /// terrain. The value at night is lower, so the ribbons do not hide the dark terrain.
+        /// </summary>
+        public float DayBrightness = 4f;
+        public float NightBrightness = 1f;
+        /// <summary>The brightness of the last frame.</summary>
+        public float Brightness { get; private set; } = 4f;
+        /// <summary>The opacity of the head of a ribbon, from 0 to 1.</summary>
+        public float Opacity { get; set; } = 0.85f;
+        public const float DefaultSizeM = 10f;
         public const float MaxSizeM = 40f;
-        /// <summary>The width of one streak, m. At 0, a streak is 1 pixel wide.</summary>
-        public float SizeM { get; private set; }
+        /// <summary>The width of the head of a ribbon, m. A ribbon is at least 5 pixels wide at the head.</summary>
+        public float SizeM { get; private set; } = DefaultSizeM;
+        /// <summary>The color of a ribbon: the wind speed, or the vertical wind.</summary>
+        public enum ColorMode { Speed = 0, Vertical = 1 }
+        public ColorMode Color { get; set; } = ColorMode.Speed;
+        /// <summary>The vertical wind with the full color in the Vertical mode, m/s.</summary>
+        public float VerticalRangeMps = 3f;
 
         public void SetSize(float meters) => SizeM = Mathf.Clamp(meters, 0f, MaxSizeM);
+
+        /// <summary>The GPU memory of the particle buffer and the trail buffer, bytes.</summary>
+        public long BufferBytes => (long)Count * (Stride + TrailPoints * 4 * sizeof(float));
 
         public bool Visible { get; set; } = true;
         public int Count { get; private set; } = DefaultCount;
@@ -39,7 +63,9 @@ namespace FireCA
         public Material ParticleMaterial { get => particleMaterial; set => particleMaterial = value; }
 
         FireCAApp _app;
-        ComputeBuffer _particles;
+        ComputeBuffer _particles, _trail;
+        int _trailHead;
+        float _sinceTrail;
         Material _material;
         int _kernel;
         uint _frame;
@@ -55,6 +81,8 @@ namespace FireCA
         {
             _particles?.Release();
             _particles = null;
+            _trail?.Release();
+            _trail = null;
             if (_material != null) Destroy(_material);
         }
 
@@ -70,6 +98,44 @@ namespace FireCA
             _particles = new ComputeBuffer(Count, Stride, ComputeBufferType.Structured);
             // A zero particle has never spawned. The update kernel spawns the particle.
             _particles.SetData(new float[Count * 8]);
+            _trail?.Release();
+            _trail = new ComputeBuffer(Count * TrailPoints, 4 * sizeof(float), ComputeBufferType.Structured);
+            _trail.SetData(new float[Count * TrailPoints * 4]);
+        }
+
+        /// <summary>Removes every particle. The next update spawns each particle again.</summary>
+        public void Respawn()
+        {
+            _particles?.Release();
+            _particles = null;
+        }
+
+        /// <summary>Reads the particles from the GPU and waits for the result: 8 values per particle. For the tests.</summary>
+        public float[] ReadParticles()
+        {
+            if (_particles == null) return null;
+            var data = new float[Count * 8];
+            _particles.GetData(data);
+            return data;
+        }
+
+        /// <summary>
+        /// Reads the trails from the GPU and waits for the result: for each particle, TrailPoints entries of 4
+        /// values, from the newest entry to the oldest. For the tests.
+        /// </summary>
+        public float[] ReadTrails()
+        {
+            if (_trail == null) return null;
+            var raw = new float[Count * TrailPoints * 4];
+            _trail.GetData(raw);
+            var ordered = new float[raw.Length];
+            for (int i = 0; i < Count; i++)
+                for (int k = 0; k < TrailPoints; k++)
+                {
+                    int from = (i * TrailPoints + (_trailHead - k + 2 * TrailPoints) % TrailPoints) * 4, to = (i * TrailPoints + k) * 4;
+                    for (int c = 0; c < 4; c++) ordered[to + c] = raw[from + c];
+                }
+            return ordered;
         }
 
         void LateUpdate()
@@ -81,8 +147,22 @@ namespace FireCA
             GridSpec grid = _app.Scenario.Grid;
             TextureRegistry registry = _app.Registry;
             ComputeShader cs = particleCompute;
+            float deltaTime = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            // The trail takes one entry per TrailIntervalS of real time.
+            _sinceTrail += deltaTime;
+            bool record = _sinceTrail >= TrailIntervalS;
+            if (record)
+            {
+                _sinceTrail = Mathf.Min(_sinceTrail - TrailIntervalS, TrailIntervalS);
+                _trailHead = (_trailHead + 1) % TrailPoints;
+            }
             cs.SetInt("_ParticleCount", Count);
-            cs.SetFloat("_DeltaTime", Mathf.Min(Time.unscaledDeltaTime, 0.1f));
+            cs.SetFloat("_DeltaTime", deltaTime);
+            cs.SetInt("_TrailPoints", TrailPoints);
+            cs.SetInt("_TrailHead", _trailHead);
+            cs.SetInt("_RecordTrail", record ? 1 : 0);
+            cs.SetFloat("_NestShare", NestShare);
+            cs.SetBuffer(_kernel, "_Trail", _trail);
             cs.SetFloat("_SpeedScale", ParticleSpeedScale);
             cs.SetFloat("_LifeS", LifeS);
             cs.SetFloat("_MinHeightM", MinHeightM);
@@ -109,10 +189,20 @@ namespace FireCA
             cs.Dispatch(_kernel, (Count + 255) / 256, 1, 1);
 
             _material.SetBuffer("_Particles", _particles);
-            _material.SetFloat("_SpeedScale", ParticleSpeedScale);
+            _material.SetBuffer("_Trail", _trail);
+            _material.SetInt("_TrailPoints", TrailPoints);
+            _material.SetInt("_TrailHead", _trailHead);
+            _material.SetFloat("_TrailFraction", _sinceTrail / TrailIntervalS);
             _material.SetFloat("_LifeS", LifeS);
+            // The share of the day: 1 with the sun 14 degrees or more above the horizon, 0 at night.
+            WeatherModel weather = _app.Weather;
+            float day = weather != null ? Mathf.Clamp01(weather.DisplaySunDirection.y * 4f) * weather.Twilight : 1f;
+            Brightness = Mathf.Lerp(NightBrightness, DayBrightness, day);
             _material.SetFloat("_Brightness", Brightness);
+            _material.SetFloat("_Opacity", Mathf.Clamp01(Opacity));
             _material.SetFloat("_SizeM", SizeM);
+            _material.SetInt("_ColorMode", (int)Color);
+            _material.SetFloat("_VerticalRange", VerticalRangeMps);
             float extent = grid.ExtentM;
             var bounds = new Bounds(new Vector3(extent * 0.5f, grid.WindBottomY + 2048f, extent * 0.5f), new Vector3(extent, 4096f, extent) * 1.2f);
             var parameters = new RenderParams(_material)
@@ -121,7 +211,7 @@ namespace FireCA
                 shadowCastingMode = ShadowCastingMode.Off,
                 receiveShadows = false,
             };
-            Graphics.RenderPrimitives(parameters, MeshTopology.Triangles, Count * 6);
+            Graphics.RenderPrimitives(parameters, MeshTopology.Triangles, Count * 6 * TrailPoints);
         }
     }
 }
