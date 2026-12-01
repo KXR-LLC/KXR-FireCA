@@ -424,6 +424,7 @@ namespace FireCA
             Units.Set(UnitSystem.SI);
             // The simulation keeps running when the window does not have the focus.
             Application.runInBackground = true;
+            StartupDiagnostics.ApplyAtAwake(this);
             Overlays = new Overlays();
             if (sunLight == null) sunLight = RenderSettings.sun;
             if (sunLight != null) _sunBaseIntensity = sunLight.intensity;
@@ -433,6 +434,7 @@ namespace FireCA
 
         void Start()
         {
+            StartupDiagnostics.ApplyAtStart();
             string id = CommandLine.Value("-scenario") ?? startupScenario;
             if (string.IsNullOrEmpty(id)) return;
             // The elevation file of south-canyon is not in the repository, so a clone can lack it (decision D35).
@@ -453,6 +455,7 @@ namespace FireCA
             Terrain.Clear();
             Registry.Dispose();
             Overlays?.Dispose();
+            StartupDiagnostics.Dispose();
             if (Instance == this) Instance = null;
         }
 
@@ -462,6 +465,7 @@ namespace FireCA
             if (SchedulerEnabled)
             {
                 Scheduler.Tick(Time.unscaledDeltaTime);
+                StartupDiagnostics.AfterSchedulerTick(this);
                 UpdateIgniteTool();
                 // The Wind Nest goes around the first ignition. The user moves it from the Control Panel. In Lesson
                 // Mode, the placement runs at the start of a Tick.
@@ -582,6 +586,7 @@ namespace FireCA
             {
                 LessonMode = _lessonMode, TickStart = OnTickStart, IgnitionApplied = PlaceWindNestAtIgnition,
             };
+            StartupDiagnostics.Configure(Scheduler);
             // A Scenario load starts a new run: the Action Log is empty, and no replay runs.
             Actions.Clear();
             _replay = null;

@@ -93,6 +93,13 @@ namespace FireCA
         /// <summary>The count of spin-up steps that have run.</summary>
         public int SpinUpDone { get; private set; }
         public bool SpunUp => SpinUpDone >= SpinUpSteps;
+
+        // Runs a kernel. The startup diagnostics can write one line after it (decision D43).
+        void Run(int kernel, string name, int groupsX, int groupsY, int groupsZ)
+        {
+            _cs.Dispatch(kernel, groupsX, groupsY, groupsZ);
+            StartupDiagnostics.AfterKernel(Parent != null ? "nest " + name : name, groupsX, groupsY, groupsZ);
+        }
         public float SpinUpProgress => SpinUpSteps <= 0 ? 1f : Mathf.Clamp01(SpinUpDone / (float)SpinUpSteps);
 
         public WindSolver(ComputeShader compute, TextureRegistry registry, WeatherModel weather, ScenarioData data)
@@ -213,7 +220,7 @@ namespace FireCA
             SetUniforms();
             BindCommon(_flags);
             _cs.SetTexture(_flags, "_FlagsOut", _registry.Get(SimTextures.WindFlags));
-            _cs.Dispatch(_flags, Gx, Gy, Gz);
+            Run(_flags, "flags", Gx, Gy, Gz);
 
             // Both copies of Velocity and Smoke start with the same content.
             for (int pass = 0; pass < 2; pass++)
@@ -223,7 +230,7 @@ namespace FireCA
                 _cs.SetTexture(_init, "_VelocityOut", pass == 0 ? Velocity : VelocityWrite);
                 _cs.SetTexture(_init, "_SmokeOut", pass == 0 ? _registry.Get(SimTextures.Smoke) : _registry.GetWrite(SimTextures.Smoke));
                 _cs.SetTexture(_init, "_Pressure", _registry.Get(SimTextures.Pressure));
-                _cs.Dispatch(_init, Gx, Gy, Gz);
+                Run(_init, "init", Gx, Gy, Gz);
             }
             WindTime = 0.0;
             StepCount = 0;
@@ -291,7 +298,7 @@ namespace FireCA
             _cs.SetTexture(_advect, "_SmokeRead", _registry.Get(SimTextures.Smoke));
             _cs.SetTexture(_advect, "_SmokeOut", _registry.GetWrite(SimTextures.Smoke));
             _cs.SetTexture(_advect, "_HeatFluxCoarse", _registry.Get(SimTextures.HeatFluxCoarse));
-            _cs.Dispatch(_advect, Gx, Gy, Gz);
+            Run(_advect, "advect", Gx, Gy, Gz);
 
             if (AdvectionSharpness > 0f)
             {
@@ -306,7 +313,7 @@ namespace FireCA
                 _cs.SetTexture(_correct, "_HeatFluxCoarse", _registry.Get(SimTextures.HeatFluxCoarse));
                 _cs.SetTexture(_correct, "_VelocityOut", _registry.Get(SimTextures.VelocityScratch));
                 _cs.SetTexture(_correct, "_SmokeOut", _registry.Get(SimTextures.SmokeScratch));
-                _cs.Dispatch(_correct, Gx, Gy, Gz);
+                Run(_correct, "correct", Gx, Gy, Gz);
                 _registry.Exchange(SimTextures.Velocity, SimTextures.VelocityScratch);
                 _registry.Exchange(SimTextures.Smoke, SimTextures.SmokeScratch);
             }
@@ -324,7 +331,7 @@ namespace FireCA
             _cs.SetTexture(_forces, "_VelocityOut", VelocityWrite);
             _cs.SetTexture(_forces, "_SurfaceHeating", _registry.Get(SimTextures.SurfaceHeating));
             _cs.SetTexture(_forces, "_HeatFluxCoarse", _registry.Get(SimTextures.HeatFluxCoarse));
-            _cs.Dispatch(_forces, Gx, Gy, Gz);
+            Run(_forces, "forces", Gx, Gy, Gz);
             _registry.Swap(SimTextures.Velocity);
         }
 
@@ -334,7 +341,7 @@ namespace FireCA
             BindCommon(_divergence);
             _cs.SetTexture(_divergence, "_VelocityRead", Velocity);
             _cs.SetTexture(_divergence, "_DivergenceOut", _registry.Get(SimTextures.Divergence));
-            _cs.Dispatch(_divergence, Gx, Gy, Gz);
+            Run(_divergence, "divergence", Gx, Gy, Gz);
         }
 
         // Steps 8 and 9.
@@ -346,16 +353,16 @@ namespace FireCA
             for (int iteration = 0; iteration < PressureIterations; iteration++)
             {
                 _cs.SetInt("_Parity", 0);
-                _cs.Dispatch(_pressure, Gx, Gy, Gz);
+                Run(_pressure, "pressure", Gx, Gy, Gz);
                 _cs.SetInt("_Parity", 1);
-                _cs.Dispatch(_pressure, Gx, Gy, Gz);
+                Run(_pressure, "pressure", Gx, Gy, Gz);
             }
 
             _cs.SetTexture(_project, "_FlagsRead", _registry.Get(SimTextures.WindFlags));
             _cs.SetTexture(_project, "_PressureRead", _registry.Get(SimTextures.Pressure));
             _cs.SetTexture(_project, "_VelocityRead", Velocity);
             _cs.SetTexture(_project, "_VelocityOut", VelocityWrite);
-            _cs.Dispatch(_project, Gx, Gy, Gz);
+            Run(_project, "project", Gx, Gy, Gz);
             _registry.Swap(SimTextures.Velocity);
         }
 
@@ -367,7 +374,7 @@ namespace FireCA
             _cs.SetTexture(_surfaceWind, "_VelocityRead", Velocity);
             _cs.SetTexture(_surfaceWind, "_SurfaceWindOut", _registry.Get(SimTextures.SurfaceWind));
             _cs.SetTexture(_surfaceWind, "_NestSurfaceWind", Nest != null && Nest.Active ? Nest.SurfaceWind : Texture2D.blackTexture);
-            _cs.Dispatch(_surfaceWind, (_grid.Nx + 7) / 8, (_grid.Nz + 7) / 8, 1);
+            Run(_surfaceWind, "surfaceWind", (_grid.Nx + 7) / 8, (_grid.Nz + 7) / 8, 1);
         }
 
         /// <summary>Step 11. Writes the Turbulence texture from the read copy of Velocity.</summary>
@@ -377,7 +384,7 @@ namespace FireCA
             BindCommon(_turbulence);
             _cs.SetTexture(_turbulence, "_VelocityRead", Velocity);
             _cs.SetTexture(_turbulence, "_TurbulenceOut", _registry.Get(SimTextures.Turbulence));
-            _cs.Dispatch(_turbulence, Gx, Gy, Gz);
+            Run(_turbulence, "turbulence", Gx, Gy, Gz);
         }
 
         /// <summary>Reads the statistics of the read copy of Velocity. The call waits for the GPU.</summary>
@@ -388,7 +395,7 @@ namespace FireCA
             _cs.SetTexture(_stats, "_VelocityRead", Velocity);
             _cs.SetTexture(_stats, "_SmokeRead", _registry.Get(SimTextures.Smoke));
             _cs.SetBuffer(_stats, "_StatsOut", _statsBuffer);
-            _cs.Dispatch(_stats, (_grid.Nx + 7) / 8, (_grid.Nz + 7) / 8, 1);
+            Run(_stats, "stats", (_grid.Nx + 7) / 8, (_grid.Nz + 7) / 8, 1);
             var request = AsyncGPUReadback.Request(_statsBuffer);
             request.WaitForCompletion();
             var stats = new WindStats();
@@ -436,9 +443,9 @@ namespace FireCA
             SetUniforms();
             int k = _cs.FindKernel("ClearSmokeKernel");
             _cs.SetTexture(k, "_SmokeOut", _registry.Get(SimTextures.Smoke));
-            _cs.Dispatch(k, Gx, Gy, Gz);
+            Run(k, "kernel", Gx, Gy, Gz);
             _cs.SetTexture(k, "_SmokeOut", _registry.GetWrite(SimTextures.Smoke));
-            _cs.Dispatch(k, Gx, Gy, Gz);
+            Run(k, "kernel", Gx, Gy, Gz);
         }
 
         public void Dispose()

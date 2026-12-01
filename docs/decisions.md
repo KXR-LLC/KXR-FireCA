@@ -995,3 +995,25 @@ The benchmark of the Windows player on `synthetic-canyon-01` gives 160 frames/s 
 - The optical depths and the 4 decades are set by eye from captures. They are not fitted to the sky of HDRP.
 - The directional light does not go below 3.4 degrees, so the shadows of the last minutes before the night do not get longer.
 - The twilight ends at 5.7 degrees below the horizon. The terrain gets no light at night (decision D30).
+
+## D43: The startup diagnostics
+
+**Question.** The Windows player of release 0.5.1 stops at startup on a laptop with an RTX 5070 Ti Laptop GPU, with the Direct3D 12 error `887a0006` (`DXGI_ERROR_DEVICE_HUNG`). The crash comes immediately after the Scenario load. The Direct3D 12 debug layer did not start on that computer, so the log does not show the GPU work that failed. The crash does not occur on the RTX 5090 of the build computer. How can a tester find the part of the app that fails?
+
+**Answer.**
+
+1. The class `StartupDiagnostics` reads new command line arguments. `startup-diagnostics.md` lists them and gives the tests.
+2. `-firecaDiag 1` writes one log line for each frame of the spin-up and for the first 900 frames after it: each of the first 20 frames, then each 30th frame, and each frame longer than 250 ms. Before each line, the app waits for the GPU with a readback of a buffer of one value. The last line of the log is then the last work that the GPU finished.
+3. `-firecaDiag 2` also writes one line after each compute kernel of the Wind Solver, with the same wait, for the first 400 kernels. The Wind Solver sends each kernel through one method, `WindSolver.Run`, for this purpose.
+4. `-spinUpStepsPerFrame <N>` sets the count of Wind steps in each frame of the spin-up. `-windSolver 0`, `-smoke 0`, `-vegetation 0`, and `-windParticles 0` turn one part of the app off at startup.
+5. With no argument, the app writes no line of the diagnostics and does not wait for the GPU.
+
+**Reason.** A GPU device error arrives some frames after the work that caused it, so the normal log shows only that the device failed. A wait for the GPU after each unit of work makes the log exact. Arguments are the only input that a tester has before the crash.
+
+**Results.** On the RTX 5090 with `-firecaDiag 2 -spinUpStepsPerFrame 2`, the player wrote 604 lines of the diagnostics and reached the line "The startup is complete". The first frame took 2.7 s, most of it on the CPU. Each kernel of a Wind step took 0.1 ms to 5.5 ms. The same player of release 0.5.1 ran the whole benchmark with `-force-d3d11` on the RTX 5090.
+
+**Open points.**
+
+- The cause of the crash on the RTX 5070 Ti Laptop GPU is not known. The driver of that computer, 32.0.16.2140, is from a newer branch than the driver of the build computer, 610.88.
+- Level 2 follows the kernels of the Wind Solver only. The Spread Solver, the Vegetation, and the display have the frame lines and the arguments that turn them off.
+- The diagnostics are not tested on a computer that has the crash.
