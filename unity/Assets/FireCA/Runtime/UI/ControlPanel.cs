@@ -28,7 +28,10 @@ namespace FireCA
         UiToolToggle _gear, _igniteTool, _orbitTool;
         VisualElement _playButton;
         UiIcon _playIcon;
-        Label _barTimeScale, _barDay, _barClock;
+        Label _barTimeScale, _barDay, _barClock, _slowGpuNotice;
+        /// <summary>The text of the slow GPU notice for a step time, ms.</summary>
+        public static string SlowGpuText(float stepMs) =>
+            $"The GPU is slow: one step of the simulation needs {stepMs:F0} ms. The simulation runs below the requested time scale. On a laptop, connect the power adapter of the computer.";
         Label _scenarioStatus;
         UiSelect _scenarioList, _overlayList;
         UiButton _modeButton;
@@ -198,6 +201,19 @@ namespace FireCA
             clock.Add(_barDay);
             clock.Add(_barClock);
             bar.Add(clock);
+
+            // The slow GPU notice, below the Tool Bar (decision D46).
+            _slowGpuNotice = UiStyle.Text_("", "fc-card");
+            _slowGpuNotice.name = "slow-gpu-notice";
+            _slowGpuNotice.pickingMode = PickingMode.Ignore;
+            _slowGpuNotice.style.position = Position.Absolute;
+            _slowGpuNotice.style.left = 16; _slowGpuNotice.style.top = 72;
+            _slowGpuNotice.style.maxWidth = 520;
+            _slowGpuNotice.style.whiteSpace = WhiteSpace.Normal;
+            _slowGpuNotice.style.paddingLeft = 14; _slowGpuNotice.style.paddingRight = 14;
+            _slowGpuNotice.style.paddingTop = 8; _slowGpuNotice.style.paddingBottom = 8;
+            _slowGpuNotice.style.display = DisplayStyle.None;
+            root.Add(_slowGpuNotice);
 
             if (_map == null) return;
             // The view buttons and the tools of the Map View (docs/06-instruction-tools.md).
@@ -852,6 +868,12 @@ namespace FireCA
                 _clockReadout.text = clock.Readout;
                 _barDay.text = $"DAY {clock.Day}";
                 _barClock.text = $"{h:00}:{m:00}:{s:00}";
+            }
+            if (_slowGpuNotice != null)
+            {
+                bool slow = _app.Scheduler != null && _app.Scheduler.SlowGpu;
+                _slowGpuNotice.style.display = slow ? DisplayStyle.Flex : DisplayStyle.None;
+                if (slow) _slowGpuNotice.text = SlowGpuText(_app.Scheduler.SlowGpuMs);
             }
             _barTimeScale.text = $"{clock.TimeScale:F0}x";
             _timeScale.Sync(Mathf.Log10(clock.TimeScale));

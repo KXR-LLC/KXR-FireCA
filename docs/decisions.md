@@ -1018,6 +1018,8 @@ The benchmark of the Windows player on `synthetic-canyon-01` gives 160 frames/s 
 - Level 2 follows the kernels of the Wind Solver only. The Spread Solver, the Vegetation, and the display have the frame lines and the arguments that turn them off.
 - The diagnostics are not tested on a computer that has the crash.
 
+**Addendum of 2 December 2026: the cause.** A tester ran release 0.5.2 with the diagnostics on the laptop. The first two open points above are closed. Decision D46 holds the cause and the correction. The driver is not the cause, and Direct3D 11 does not prevent the failure.
+
 ## D44: The time budget of the Step Scheduler
 
 **Question.** The player ran at about 15 frames/s on a Linux computer with an RTX PRO 4000 Blackwell GPU. The Step Scheduler has step budgets: 4 Wind steps per frame, or 4 Ticks per frame in Lesson Mode. A GPU that cannot hold the requested time scale spends the step budget in each frame, so the frame rate falls with the speed of the GPU. On the RTX 5090, Lesson Mode at 240x with the Wind Nest gives 15 frames/s for that reason. How does the Step Scheduler keep the frame rate on a slower GPU?
@@ -1054,7 +1056,7 @@ The benchmark of the Windows player on `synthetic-canyon-01`, with no Wind Nest,
 
 - The time budget is not yet tested on the RTX PRO 4000 Blackwell GPU. The cause of the 15 frames/s on that computer is not proven.
 - A step that needs longer than the time budget makes one long frame among short frames. The Ticks are not divided over frames, because a user action between the parts of a Tick would change the result of a replay.
-- The time budget does not cover the Fire steps outside Lesson Mode, the spin-up, or the display. From the Overview preset, the Vegetation draws 190,097 Plants at the far level of detail and takes about 1.8 ms on the RTX 5090.
+- The time budget does not cover the Fire steps outside Lesson Mode or the display. The spin-up has its own budget (decision D46). From the Overview preset, the Vegetation draws 190,097 Plants at the far level of detail and takes about 1.8 ms on the RTX 5090.
 - It is not known if the Linux player has a GPU timer. With no GPU timer, a measurement makes one frame in 90 wait for the GPU.
 
 ## D45: Wind Particles with trails
@@ -1088,3 +1090,30 @@ The benchmark of the Windows player at 2560 x 1440 on one RTX 5090, on `syntheti
 - A ribbon has no arrow head. The bright end is the front.
 - The particle speed scale of 30 stays, so a ribbon is 30 times longer than the path of the air in 1.6 s.
 - The terrain is black at night (decision D30), so the ribbons are the only picture of the terrain shape at night.
+
+## D46: The time budget of the spin-up and the slow GPU notice
+
+**Question.** A tester ran the startup diagnostics of release 0.5.2 on the laptop of decision D43. The crash is a GPU timeout of Windows: Windows resets a GPU driver that does not answer for about 2 seconds. The laptop was on a USB-C power supply of 100 W, and on that supply it holds the GPU at about 6 percent of its clock speed. One Wind step then needs about 500 ms. The spin-up ran 6 Wind steps in each frame, which is about 3 seconds of GPU work. With 1, 3, or 4 steps in a frame the player ran, and with 5 or 6 steps it stopped. Direct3D 11 lost the device in the same way. On the power adapter of the laptop, one Wind step needs about 21 ms, and release 0.5.2 runs with the default arguments. The time budget of decision D44 does not cover the spin-up. How does the app start on a GPU that is slow for any reason?
+
+**Answer.**
+
+1. The spin-up has a time budget of 250 ms of GPU time for the Wind steps of one frame, `StepScheduler.SpinUpBudgetMs`.
+2. In each frame of the spin-up, the Step Scheduler waits for the GPU before the Wind steps and after them, and takes the time of one step from that frame.
+3. The first frame of the spin-up runs one Wind step, because the time of a step is not known yet.
+4. Each later frame runs the count of steps that fits in the budget, at least 1, and at most `SpinUpStepsPerFrame`. The default of `SpinUpStepsPerFrame` stays 6, and the argument `-spinUpStepsPerFrame <N>` still sets it.
+5. At the end of the spin-up, the time of a spin-up step becomes the first value of the time of a Tick and of a Wind step for the time budget of decision D44. Before, the first frames of a run held a full step budget of 4 steps.
+6. The Control Panel shows the slow GPU notice below the Tool Bar when one step needs longer than 100 ms. The step is a Wind step in the spin-up, then a Tick in Lesson Mode or a Wind step outside Lesson Mode. The notice gives the time of the step and tells the user to connect the power adapter of a laptop.
+7. The spin-up still runs exactly `spinUpSteps` Wind steps, so a run of Lesson Mode stays repeatable.
+
+**Reason.** A count of steps does not know the speed of the GPU, and the speed of one GPU changes with its power supply. A budget of 250 ms is 8 times below the limit of Windows, and it holds 6 steps of 21 ms, so the spin-up of a GPU at full power does not change. A step of 500 ms runs alone in a frame, which the tester showed to be safe. The wait for the GPU in each frame costs nothing that a user sees, because the spin-up is a loading time.
+
+**Results.** The four EditMode tests of `SpinUpBudgetTests` pass: one step in the first frame, 6 steps at 3 ms and at 21 ms, one step at 500 ms, and no count above the budget.
+
+**Open points.**
+
+- The change is not tested on the laptop with the 100 W supply. No computer of the team is that slow, so the tests cover the count of steps only.
+- One step that needs longer than about 2 seconds still stops the player. The app does not divide a Wind step over frames.
+- The first frame of the spin-up also holds the first kernels of the Wind Solver. On the 100 W supply, they and one step need about 1.1 seconds.
+- After a loss of the device with Direct3D 11, the window stays open and does not respond. The app shows no message.
+- The benchmark has no time limit. On the 100 W supply, it did not end in 8 minutes.
+- The Fire steps outside Lesson Mode have a step budget of 8 and no time budget.

@@ -111,6 +111,37 @@ namespace FireCA
 
         static float Smooth(float old, float value) => old <= 0f ? value : Mathf.Lerp(old, value, 0.2f);
 
+        // ---- the time budget of the spin-up and the slow GPU notice (docs/decisions.md, decision D46) ----
+
+        /// <summary>
+        /// The GPU time that the Wind steps of one spin-up frame can take, ms. Windows resets a GPU driver that
+        /// does not answer for about 2 seconds, so the GPU work of one frame must stay far below that time.
+        /// </summary>
+        public const float SpinUpBudgetMs = 250f;
+        /// <summary>The Control Panel shows the slow GPU notice when one Wind step or one Tick needs longer than this time, ms.</summary>
+        public const float SlowGpuStepMs = 100f;
+        /// <summary>The measured time of one Wind step of the spin-up, ms. 0 before the first measurement.</summary>
+        public float SpinUpStepMs { get; private set; }
+        /// <summary>The time of one step that the slow GPU notice uses, ms: the Wind step of the spin-up, then the Tick or the Wind step of the run.</summary>
+        public float SlowGpuMs
+        {
+            get
+            {
+                if (SpinningUp) return SpinUpStepMs;
+                float run = LessonMode ? TickMs : WindStepMs;
+                return run > 0f ? run : SpinUpStepMs;
+            }
+        }
+        /// <summary>True when the GPU needs so long for one step that the app is slow. A laptop on a weak power supply is one cause.</summary>
+        public bool SlowGpu => SlowGpuMs > SlowGpuStepMs;
+
+        /// <summary>The count of Wind steps for one spin-up frame: 1 before the first measurement, then the steps that fit in the spin-up budget.</summary>
+        public static int SpinUpStepsFor(float stepMs, int stepsPerFrame)
+        {
+            if (stepsPerFrame <= 1 || stepMs <= 0f) return 1;
+            return Mathf.Clamp(Mathf.FloorToInt(SpinUpBudgetMs / stepMs), 1, stepsPerFrame);
+        }
+
         /// <summary>Runs one Tick of the fixed schedule.</summary>
         public void RunTick()
         {
@@ -237,7 +268,7 @@ namespace FireCA
         public int FireStepBudget = 8;
         /// <summary>The largest count of Wind steps in one frame.</summary>
         public int WindStepBudget = 4;
-        /// <summary>The count of spin-up Wind steps in one frame, before the Sim Clock starts.</summary>
+        /// <summary>The largest count of spin-up Wind steps in one frame, before the Sim Clock starts. The spin-up budget can lower the count.</summary>
         public int SpinUpStepsPerFrame = 6;
 
         public int WindStepsThisFrame { get; private set; }
@@ -300,10 +331,28 @@ namespace FireCA
             // Spin-up: the Wind Solver runs spinUpSteps Wind steps before the Sim Clock starts.
             if (SpinningUp)
             {
+                // The spin-up has a time budget (decision D46). The GPU finishes the work of the last frame first,
+                // so the measurement holds the Wind steps only. The first frame runs one step, because the time
+                // of a step is not known yet.
+                int spinSteps = SpinUpStepsFor(SpinUpStepMs, SpinUpStepsPerFrame);
+                _spread.WaitForGpu();
+                _stepWatch.Restart();
                 _windSampler.Begin();
                 int spin = 0;
-                for (; spin < SpinUpStepsPerFrame && !_wind.SpunUp; spin++) _wind.SpinUpStep();
+                for (; spin < spinSteps && !_wind.SpunUp; spin++) _wind.SpinUpStep();
                 _windSampler.End();
+                if (spin > 0)
+                {
+                    _spread.WaitForGpu();
+                    SpinUpStepMs = (float)_stepWatch.Elapsed.TotalMilliseconds / spin;
+                    // The run starts from the time of a spin-up step, so the first frames of the run do not
+                    // hold a full step budget on a slow GPU.
+                    if (_wind.SpunUp)
+                    {
+                        if (TickMs <= 0f) TickMs = SpinUpStepMs;
+                        if (WindStepMs <= 0f) WindStepMs = SpinUpStepMs;
+                    }
+                }
                 _windStepsLastFrame = spin;
                 WindStepsThisFrame = spin;
                 FireStepsThisFrame = 0;

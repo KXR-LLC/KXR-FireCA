@@ -6,6 +6,18 @@ This document tells a tester how to find the cause of a crash at the start of th
 
 Use these steps when the player stops in the first minute, and the log shows a GPU device error such as `887a0006` (`DXGI_ERROR_DEVICE_HUNG`).
 
+## Check the power supply first
+
+On a laptop, connect the power adapter of the computer before the tests. One known cause of this crash is a laptop on a USB-C power supply of 100 W (decision D46). The laptop holds the GPU at a low clock speed on that supply, one frame of the spin-up needs more than 2 seconds of GPU time, and Windows resets the GPU driver.
+
+The command below shows the state of an NVIDIA GPU while the player runs. A power state of `P8` and a low clock at a utilization near 100 percent show a GPU that the computer limits.
+
+```text
+nvidia-smi --query-gpu=pstate,power.draw,clocks.gr,utilization.gpu,temperature.gpu --format=csv
+```
+
+From the release after 0.6.0, the spin-up has a time budget, and the Control Panel shows the slow GPU notice when one step of the simulation needs longer than 100 ms.
+
 ## The log file
 
 Add `-logFile <path>` to each command, so each test has its own log file. Without the argument, the player writes this file on Windows:
@@ -20,7 +32,7 @@ Add `-logFile <path>` to each command, so each test has its own log file. Withou
 |---|---|
 | `-firecaDiag 1` | Writes one log line for each frame of the spin-up, and for the first 900 frames after the spin-up. The app waits for the GPU before each line. |
 | `-firecaDiag 2` | Does the work of level 1. Also writes one line after each compute kernel of the Wind Solver, for the first 400 kernels. |
-| `-spinUpStepsPerFrame <N>` | Sets the count of Wind steps in each frame of the spin-up, from 1 to 60. The default is 6. |
+| `-spinUpStepsPerFrame <N>` | Sets the largest count of Wind steps in each frame of the spin-up, from 1 to 60. The default is 6. The spin-up budget of 250 ms can lower the count (decision D46). |
 | `-simBudgetMs <N>` | Sets the time budget for the solver steps of one frame, from 8 to 100 ms. The default is 24 (decision D44). |
 | `-lessonMode 0` | Starts with Lesson Mode off. |
 | `-windSolver 0` | Starts with the Wind Solver off. The spin-up does not run. |
@@ -71,7 +83,11 @@ Each line of the diagnostics starts with `[FireCA diag]`. The last such line bef
 
 A `GPU wait` of more than 1000 ms on a line shows that the GPU is near the limit of Windows. Windows resets a GPU driver that does not answer for about 2 seconds.
 
-If test 2 runs and test 1 fails, the cause is in the Direct3D 12 path of the GPU driver or of Unity. The player is usable with `-force-d3d11`.
+If test 2 runs and test 1 fails, the cause is in the Direct3D 12 path of the GPU driver or of Unity. The player is then usable with `-force-d3d11`.
+
+`-force-d3d11` does not help when the GPU is slow. With Direct3D 11, the log shows `887a0005`, and the window stays open and does not respond.
+
+A `LiveKernelEvent` with code `141` in the Reliability Monitor of Windows, or event 153 of `nvlddmkm` in the System log, at the time of the crash confirms a GPU timeout.
 
 ## What to send back
 
