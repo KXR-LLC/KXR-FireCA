@@ -44,3 +44,6 @@ __pycache__/
 /data/**/*.png
 /data/**/*.jpg
 /data/**/*.pdf
+
+# Test reports and logs from the computers of testers
+/0.5.2_results/

@@ -181,6 +181,8 @@ The Tool Bar holds the items below.
 | Predict toggle | Turns the prediction tool on and off. On show while the Map View is the Main View. |
 | Order group | Place, Move, Build Fireline, Burn out, and Drop. On show while the Map View is the Main View. |
 
+The slow GPU notice is one card of text under the Tool Bar. The notice is on show while one step of the simulation needs longer than 100 ms of GPU time. The step is a Wind step in the spin-up, then a Tick in Lesson Mode or a Wind step outside Lesson Mode. The notice gives the time of the step and tells the user to connect the power adapter of a laptop (decision D46). The notice uses the same place as the top of the Control Panel, so it covers part of an open Control Panel.
+
 The Control Panel is a panel under the Tool Bar. The Control Panel is closed at startup. The Control Panel has three tabs.
 
 | Tab | Group | Controls |

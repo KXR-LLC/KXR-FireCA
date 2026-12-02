@@ -30,7 +30,9 @@ The [Releases page](https://github.com/KXR-LLC/KXR-FireCA/releases) has a standa
 | Windows 10 or 11, 64 bit | Direct3D 12 | Extract the archive and run `FireCA.exe`. |
 | Linux, x86_64 | Vulkan | Extract the archive and run `./FireCA.x86_64`. |
 
-The simulation is sized for one RTX 5090. A GPU with less memory can fail to load a Scenario. The Linux player is built on Windows. Release 0.1.0 ran well on a Linux computer with an NVIDIA RTX PRO 4000 Blackwell GPU.
+The simulation is sized for one RTX 5090. A GPU with less memory can fail to load a Scenario. The Linux player is built on Windows. Release 0.5.1 ran well on a Linux computer with an NVIDIA RTX PRO 4000 Blackwell GPU. Release 0.5.2 ran on a Windows laptop with an RTX 5070 Ti Laptop GPU.
+
+On a laptop, connect the power adapter of the computer. A laptop on a weak power supply can hold the GPU at a low clock speed, and the app is then very slow. `docs/startup-diagnostics.md` tells how to find the cause of a crash at startup.
 
 ## Build from source
 

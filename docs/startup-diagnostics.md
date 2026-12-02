@@ -16,7 +16,7 @@ The command below shows the state of an NVIDIA GPU while the player runs. A powe
 nvidia-smi --query-gpu=pstate,power.draw,clocks.gr,utilization.gpu,temperature.gpu --format=csv
 ```
 
-From the release after 0.6.0, the spin-up has a time budget, and the Control Panel shows the slow GPU notice when one step of the simulation needs longer than 100 ms.
+From release 0.6.1, the spin-up has a time budget, and the Control Panel shows the slow GPU notice when one step of the simulation needs longer than 100 ms.
 
 ## The log file
 

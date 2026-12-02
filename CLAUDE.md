@@ -14,7 +14,8 @@ KXR-FireCA is a Unity 6 HDRP scientific visualization of wildland fire spread in
 8. `docs/07-suppression-spotting.md`: Treatment, Resources, Orders, breach rule, Firebrands.
 9. `docs/08-milestones-m10-m14.md`: build order and acceptance criteria of M10 to M14.
 10. `docs/09-milestone-m15.md`: build order and acceptance criteria of M15, the Wind Particles with trails.
-11. `docs/roadmap.md`: planned work that has no milestone.
+11. `docs/roadmap.md`: planned work that has no milestone, and the open tests and open work for slower GPUs.
+12. `docs/startup-diagnostics.md`: the command line arguments and the tests for a crash at startup.
 
 ## Working rules
 

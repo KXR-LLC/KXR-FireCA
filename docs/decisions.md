@@ -1107,7 +1107,9 @@ The benchmark of the Windows player at 2560 x 1440 on one RTX 5090, on `syntheti
 
 **Reason.** A count of steps does not know the speed of the GPU, and the speed of one GPU changes with its power supply. A budget of 250 ms is 8 times below the limit of Windows, and it holds 6 steps of 21 ms, so the spin-up of a GPU at full power does not change. A step of 500 ms runs alone in a frame, which the tester showed to be safe. The wait for the GPU in each frame costs nothing that a user sees, because the spin-up is a loading time.
 
-**Results.** The four EditMode tests of `SpinUpBudgetTests` pass: one step in the first frame, 6 steps at 3 ms and at 21 ms, one step at 500 ms, and no count above the budget.
+**Results.** The four EditMode tests of `SpinUpBudgetTests` pass: one step in the first frame, 6 steps at 3 ms and at 21 ms, one step at 500 ms, and no count above the budget. The 55 EditMode tests pass. Of the 120 PlayMode tests, 117 passed in the full run. The other 3 send mouse clicks to the Game view. Each passed when its test class ran again with no change to the code, and one passed alone with the notice in place. The probable cause is the focus of the Unity Editor.
+
+The benchmark of the Windows player of release 0.6.1 at 2560 x 1440 on one RTX 5090, on `synthetic-canyon-01`: 558 frames/s paused from the Overview preset, 186 frames/s at 60x, 104 frames/s at 240x, and 38 frames/s in Lesson Mode at 240x with an achieved time scale of 229x. The spin-up needs 1.9 s. The values agree with release 0.6.0. In the Unity Editor after the spin-up, the measured time of a spin-up step is 6.0 ms, and the notice is not on show.
 
 **Open points.**
 
@@ -1117,3 +1119,5 @@ The benchmark of the Windows player at 2560 x 1440 on one RTX 5090, on `syntheti
 - After a loss of the device with Direct3D 11, the window stays open and does not respond. The app shows no message.
 - The benchmark has no time limit. On the 100 W supply, it did not end in 8 minutes.
 - The Fire steps outside Lesson Mode have a step budget of 8 and no time budget.
+- The slow GPU notice is not yet seen on a screen. It uses the same place as the top of the Control Panel.
+- `roadmap.md`, section "Slower GPUs", lists the open tests and the open work.

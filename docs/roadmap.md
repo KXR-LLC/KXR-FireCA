@@ -3,7 +3,8 @@
 ## TL;DR
 
 - This document lists the work that is planned and not scheduled. No item here has a milestone.
-- The scheduled work is M10 to M14 in `08-milestones-m10-m14.md`.
+- The milestones M0 to M15 are complete. The newest release is 0.6.1.
+- The section "Slower GPUs" holds the open work and the open tests from the releases 0.5.2 to 0.6.1.
 - An item moves from this document to a milestone when the user asks for the item.
 
 ## Items
@@ -18,6 +19,42 @@
 | Smooth perimeter | A fire perimeter length that follows the smooth outline, not the cell edges | M10 |
 | Crown fire | Fire in the tree canopy, and Firebrands from torching trees | Canopy layers of LANDFIRE |
 | Firefighter tools | Time margin to a safety zone, lookout viewshed, and a spot weather forecast exercise | M11, M13 |
+| Slower GPUs | The open tests and the open work for a GPU slower than the RTX 5090 | Reports from testers |
+
+## Slower GPUs
+
+The app is sized for one RTX 5090. Three decisions make it usable on a slower GPU: the startup diagnostics (D43), the time budget of the Step Scheduler (D44), and the time budget of the spin-up with the slow GPU notice (D46). None of the three is tested on a slow GPU after release 0.5.2.
+
+### State on 2 December 2026
+
+| Computer | Newest release run | Result |
+|---|---|---|
+| RTX 5090, Windows (the build computer) | 0.6.1 | The benchmark runs. 558 frames/s paused, 186 frames/s at 60x. |
+| RTX 5070 Ti Laptop GPU, Windows, on its power adapter | 0.5.2 | Runs. 138 frames/s paused, 22 frames/s at 60x, 10 frames/s in Lesson Mode at 240x. |
+| The same laptop on a USB-C power supply of 100 W | 0.5.2 | Stops at startup with the default arguments. Runs with `-spinUpStepsPerFrame 1`, at 13 to 18 frames/s. |
+| RTX PRO 4000 Blackwell, Linux | 0.5.1 | Runs at 1920 x 1080, at about 15 frames/s with the simulation in progress. |
+
+### Open tests
+
+1. Release 0.6.1 on the laptop, on its power adapter, with no arguments. The frame rate at 60x and in Lesson Mode at 240x shows whether the time budget of decision D44 works on a slower GPU.
+2. Release 0.6.1 on the laptop, on the 100 W supply, with no arguments. The spin-up must end, and the slow GPU notice must be on show.
+3. Release 0.6.1 on the Linux computer with the RTX PRO 4000 Blackwell GPU. No Linux player after release 0.5.1 has run on a Linux computer.
+4. The Wind Particles with trails in motion, by a person (decision D45).
+5. The Wind Nest in a standalone player. The benchmark turns the Wind Nest off.
+
+### Open work
+
+The first four items are from the report of the tester of release 0.5.2.
+
+1. A message and a clean stop after a loss of the device. With Direct3D 11, the window stays open and does not respond.
+2. A time limit for the benchmark. On the 100 W supply, the benchmark did not end in 8 minutes.
+3. The power state of the GPU in the log of the diagnostics, from `nvidia-smi` when the tool is available.
+4. A diagnostic build with `d3d12SDKLayers.dll`, so `-force-d3d12-debug` works.
+5. A time budget for the Fire steps outside Lesson Mode. They have a step budget of 8 only.
+6. A place for the slow GPU notice that does not cover the Control Panel.
+7. A cheaper far level of detail for the Vegetation, if a slower GPU has a low frame rate with the Sim Clock paused. The laptop does not show that: it gives 101 frames/s with the Vegetation.
+8. A decision on the scheduled ignition of `south-canyon` at hour 0. A user who starts the Sim Clock with no ignition of their own sees a fire. The choices are a switch "Scenario ignition" and a Scenario with no scheduled ignition.
+9. The three PlayMode tests that send mouse clicks to the Game view fail when the Unity Editor does not have the focus. They are `MapMilestoneTests.Criterion03_Exchange_SwapButtonTabKeyAndInsetClick`, `MapMilestoneTests.Mouse_TwoClicksOfTheDistanceToolMakeAMeasurement`, and `ProbeMilestoneTests.Mouse_AClickWithTheProbeToolPlacesAProbe_AndAClickOnThePinSelectsIt`. The cause is an inference and is not proven.
 
 ## Scenario Library
 
