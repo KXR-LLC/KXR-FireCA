@@ -159,8 +159,10 @@ namespace FireCA
 
             _gear = new UiToolToggle(UiIcon.Gear, null, false, SetPanelOpen) { name = "gear" };
             bar.Add(_gear);
+            UiTip.Set(_gear, "Control Panel: the Scenario, the weather, the wind, the fire, and the display.");
             _helpTool = new UiToolToggle(UiIcon.Help, null, false, SetHelpOpen) { name = "help-tool" };
             bar.Add(_helpTool);
+            UiTip.Set(_helpTool, "Help Panel (F1).");
             bar.Add(UiStyle.Box("fc-bar-rule"));
 
             _igniteTool = new UiToolToggle(UiIcon.Flame, "Ignite", true, on =>
@@ -170,6 +172,7 @@ namespace FireCA
                 _app.IgniteToolOn = on;
             }) { name = "ignite-tool" };
             bar.Add(_igniteTool);
+            UiTip.Set(_igniteTool, "Ignite tool: a left click on the terrain starts a fire there.");
 
             var time = UiStyle.Box("fc-time");
             time.name = "time-scale";
@@ -178,29 +181,39 @@ namespace FireCA
             _playButton.Add(_playIcon);
             _playButton.AddManipulator(new Clickable(() => { _app.Clock.Playing = !_app.Clock.Playing; RefreshTime(); }));
             time.Add(_playButton);
-            time.Add(StepButton(UiIcon.Minus, -1));
+            UiTip.Set(_playButton, "Start or pause the Sim Clock.");
+            time.Add(UiTip.Set(StepButton(UiIcon.Minus, -1), "A lower time scale."));
             _barTimeScale = UiStyle.Text_("", "fc-mono-bold", "fc-time-value");
             time.Add(_barTimeScale);
-            time.Add(StepButton(UiIcon.Plus, 1));
+            UiTip.Set(_barTimeScale, "The time scale: the simulated seconds in one second of real time.");
+            time.Add(UiTip.Set(StepButton(UiIcon.Plus, 1), "A higher time scale, up to 1000x."));
             bar.Add(time);
 
             // The Orbit toggle has no text, so the Tool Bar with the help button fits next to the Stats HUD at a width of 1920 (decision D41).
             _orbitTool = new UiToolToggle(UiIcon.Orbit, null, false, on => { if (_camera != null) _camera.SetAutoOrbit(on); }) { name = "orbit-tool" };
             bar.Add(_orbitTool);
+            UiTip.Set(_orbitTool, "Orbit: the camera turns around the look-at point while the Sim Clock runs.");
             if (_probes != null)
             {
                 // The Probe tool works in both views (docs/06-instruction-tools.md, "Probe").
                 // A click on the Probe toggle also opens a Probe Panel that the user closed (decision D41).
                 _probeTool = new UiToolToggle(UiIcon.Pin, "Probe", false, on => { _probes.SetToolOn(on); _probes.SetPanelOpen(true); }) { name = "probe-tool" };
                 bar.Add(_probeTool);
+                UiTip.Set(_probeTool, "Probe tool: a click on the terrain places a Probe. A Probe reads the fuel, the weather, the wind, and the fire behavior of one cell.");
             }
 
             var clock = UiStyle.Box("fc-card", "fc-clock");
             _barDay = UiStyle.Text_("", "fc-caps");
             _barClock = UiStyle.Text_("", "fc-mono-bold", "fc-clock-time");
             clock.Add(_barDay);
+            // The Tool Bar shows the date. "DAY 1" next to "12:00" read as "day 112". A rule keeps the date and the time apart.
+            var clockRule = UiStyle.Box("fc-bar-rule");
+            clockRule.style.marginLeft = 10;
+            clockRule.style.marginRight = 0;
+            clock.Add(clockRule);
             clock.Add(_barClock);
             bar.Add(clock);
+            UiTip.Set(clock, "The date and the solar time of the Sim Clock. The Stats HUD shows the day of the run.");
 
             // The slow GPU notice, below the Tool Bar (decision D46).
             _slowGpuNotice = UiStyle.Text_("", "fc-card");
@@ -220,34 +233,35 @@ namespace FireCA
             var gap = UiStyle.Box("fc-bar-rule");
             gap.style.marginLeft = 12;
             bar.Add(gap);
-            bar.Add(new UiToolButton(UiIcon.Swap, () => _map.Swap()) { name = "swap-view" });
+            bar.Add(UiTip.Set(new UiToolButton(UiIcon.Swap, () => _map.Swap()) { name = "swap-view" }, "Exchange the Main View and the Inset (Tab)."));
             _insetToggle = new UiToolToggle(UiIcon.Inset, null, false, on => _map.SetInsetVisible(on)) { name = "inset-toggle" };
             _insetToggle.SetValueWithoutNotify(_map.InsetVisible);
             bar.Add(_insetToggle);
+            UiTip.Set(_insetToggle, "Show or hide the Inset: the other view, in a corner of the screen.");
             if (_tools == null) return;
             // The measurement group and the prediction tool are on show only while the Map View is the Main View.
             _measureGroup = UiStyle.Box("fc-tool-group");
             _measureGroup.name = "measure-tools";
             _measureGroup.Add(UiStyle.Box("fc-bar-rule"));
-            AddTool(_measureGroup, AnnotationTool.Distance, UiIcon.Distance, null, "tool-distance");
-            AddTool(_measureGroup, AnnotationTool.Path, UiIcon.Path, null, "tool-path");
-            AddTool(_measureGroup, AnnotationTool.Rectangle, UiIcon.Rectangle, null, "tool-rectangle");
-            AddTool(_measureGroup, AnnotationTool.Polygon, UiIcon.Polygon, null, "tool-polygon");
-            AddTool(_measureGroup, AnnotationTool.Freehand, UiIcon.Freehand, null, "tool-freehand");
-            AddTool(_measureGroup, AnnotationTool.FireSize, UiIcon.FireSize, null, "tool-fire-size");
+            AddTool(_measureGroup, AnnotationTool.Distance, UiIcon.Distance, null, "tool-distance", "Distance: click two points to measure the distance between them.");
+            AddTool(_measureGroup, AnnotationTool.Path, UiIcon.Path, null, "tool-path", "Path: click each point of a line to measure its length. A double click ends the line.");
+            AddTool(_measureGroup, AnnotationTool.Rectangle, UiIcon.Rectangle, null, "tool-rectangle", "Rectangle: click two opposite corners to measure an area.");
+            AddTool(_measureGroup, AnnotationTool.Polygon, UiIcon.Polygon, null, "tool-polygon", "Polygon: click each corner to measure an area. A double click closes the shape.");
+            AddTool(_measureGroup, AnnotationTool.Freehand, UiIcon.Freehand, null, "tool-freehand", "Freehand: drag a shape to measure its area.");
+            AddTool(_measureGroup, AnnotationTool.FireSize, UiIcon.FireSize, null, "tool-fire-size", "Fire size: click the map to read the area and the perimeter of the fire.");
             _measureGroup.Add(UiStyle.Box("fc-bar-rule"));
             // The prediction tool has no text: the Tool Bar with the Order tools must fit next to the Stats HUD at a width of 1920.
-            AddTool(_measureGroup, AnnotationTool.Prediction, UiIcon.Predict, null, "predict-tool");
+            AddTool(_measureGroup, AnnotationTool.Prediction, UiIcon.Predict, null, "predict-tool", "Prediction: drag the area that you expect to be burned at a later time. The app scores the Prediction at that time.");
             // The Order tools (docs/07-suppression-spotting.md, "Orders and the Resource Panel").
             _suppression = FindFirstObjectByType<Suppression>();
             if (_suppression != null)
             {
                 _measureGroup.Add(UiStyle.Box("fc-bar-rule"));
-                AddOrderTool(OrderTool.Place, UiIcon.Pin, "order-place");
-                AddOrderTool(OrderTool.Move, UiIcon.OrderMove, "order-move");
-                AddOrderTool(OrderTool.Fireline, UiIcon.OrderFireline, "order-fireline");
-                AddOrderTool(OrderTool.BurnOut, UiIcon.Flame, "order-burnout");
-                AddOrderTool(OrderTool.Drop, UiIcon.OrderDrop, "order-drop");
+                AddOrderTool(OrderTool.Place, UiIcon.Pin, "order-place", "Place: click the map to put the selected Resource on the ground. Lesson Mode only.");
+                AddOrderTool(OrderTool.Move, UiIcon.OrderMove, "order-move", "Move: click each point of the way for the selected Resource. A double click ends the line.");
+                AddOrderTool(OrderTool.Fireline, UiIcon.OrderFireline, "order-fireline", "Build Fireline: click each point of the line for the selected hand crew or dozer. A double click ends the line.");
+                AddOrderTool(OrderTool.BurnOut, UiIcon.Flame, "order-burnout", "Burn out: click each point of a line that the selected hand crew ignites. A double click ends the line.");
+                AddOrderTool(OrderTool.Drop, UiIcon.OrderDrop, "order-drop", "Drop: click the start of the swath, then a point in its direction, for the selected aircraft.");
             }
             bar.Add(_measureGroup);
         }
@@ -255,22 +269,24 @@ namespace FireCA
         Suppression _suppression;
         readonly List<(OrderTool tool, UiToolToggle toggle)> _orderToggles = new List<(OrderTool, UiToolToggle)>();
 
-        void AddOrderTool(OrderTool tool, string icon, string name)
+        void AddOrderTool(OrderTool tool, string icon, string name, string tip)
         {
             var toggle = new UiToolToggle(icon, null, tool == OrderTool.BurnOut, on => _suppression.Ui.SetTool(on ? tool : OrderTool.None)) { name = name };
             _measureGroup.Add(toggle);
             _orderToggles.Add((tool, toggle));
+            UiTip.Set(toggle, tip);
         }
 
         UiToolToggle _insetToggle;
         VisualElement _measureGroup;
         readonly List<(AnnotationTool tool, UiToolToggle toggle)> _toolToggles = new List<(AnnotationTool, UiToolToggle)>();
 
-        void AddTool(VisualElement group, AnnotationTool tool, string icon, string text, string name)
+        void AddTool(VisualElement group, AnnotationTool tool, string icon, string text, string name, string tip)
         {
             var toggle = new UiToolToggle(icon, text, false, on => _tools.SetTool(on ? tool : AnnotationTool.None)) { name = name };
             group.Add(toggle);
             _toolToggles.Add((tool, toggle));
+            UiTip.Set(toggle, tip);
         }
 
         // The state of the Tool Bar and of the legend after an exchange of the Main View and the Inset.
@@ -285,7 +301,8 @@ namespace FireCA
 
         /// <summary>The Overlay of the Main View: the Map Overlay, or the Overlay of the 3D view.</summary>
         OverlayInfo MainOverlay => _map != null && _map.MapIsMain ? _map.MapOverlay : _app.Overlays.Selected;
-        string MainOverlayKey => (_map != null && _map.MapIsMain ? "map:" : "") + (MainOverlay != null ? MainOverlay.Name : Overlays.NoneName);
+        string MainOverlayKey => (_map != null && _map.MapIsMain ? "map:" : "") + (MainOverlay != null ? MainOverlay.Name : Overlays.NoneName)
+            + (_app != null && _app.LessonMode ? ":lesson" : "");
 
         // ---- Annotations group ----
 
@@ -354,6 +371,8 @@ namespace FireCA
             BuildToolsTab(tabs.AddTab(TabNames[0], UiIcon.Tools, "fc-columns"));
             BuildWeatherTab(tabs.AddTab(TabNames[1], UiIcon.Weather, "fc-columns"));
             BuildDisplayTab(tabs.AddTab(TabNames[2], UiIcon.Display, "fc-columns"));
+            // The tooltips, by the name of the control (decision D47).
+            foreach (var tip in ControlPanelTips.ByName) UiTip.Set(_panel.Q<VisualElement>(tip.Key), tip.Value);
         }
 
         static VisualElement[] Columns(VisualElement page, int count)
@@ -379,16 +398,18 @@ namespace FireCA
         static string Percent01(float v) => (v * 100f).ToString("F0") + " %";
 
         UiSlider Slider(VisualElement parent, string label, string name, float low, float high, float value,
-            Func<float, string> format, Action<float> onChange, float step = 0f)
+            Func<float, string> format, Action<float> onChange, float step = 0f, string tip = null)
         {
             var slider = new UiSlider(label, low, high, value, format, onChange, step) { name = name };
+            UiTip.Set(slider, tip);
             parent.Add(slider);
             return slider;
         }
 
-        UiSwitch Switch(VisualElement parent, string label, string name, bool value, Action<bool> onChange, bool fire = false)
+        UiSwitch Switch(VisualElement parent, string label, string name, bool value, Action<bool> onChange, bool fire = false, string tip = null)
         {
             var toggle = new UiSwitch(label, value, onChange, fire) { name = name };
+            UiTip.Set(toggle, tip);
             parent.Add(toggle);
             return toggle;
         }
@@ -629,12 +650,12 @@ namespace FireCA
                 if (on) _app.UseScenarioWeather();
                 else ApplyManualWeather();
             });
-            _windSpeed = Slider(columns[0], "Background wind speed", "wind-speed", 0f, 20f, 0f, v => v.ToString("F1") + " m/s", v => ApplyManualWeather());
+            _windSpeed = Slider(columns[0], "Background wind speed", "wind-speed", 0f, 20f, 0f, v => Units.WindSpeed(v), v => ApplyManualWeather());
             _windDirection = Slider(columns[0], "Background wind direction (from)", "wind-direction", 0f, 360f, 0f,
                 v => v.ToString("F0") + " deg (" + UiStyle.CompassPoint(v) + ")", v => ApplyManualWeather());
-            _tempMax = Slider(columns[0], "tempMaxC", "temp-max", 0f, 50f, 0f, v => v.ToString("F1") + " deg C", v => ApplyManualWeather());
-            _tempMin = Slider(columns[0], "tempMinC", "temp-min", -10f, 40f, 0f, v => v.ToString("F1") + " deg C", v => ApplyManualWeather());
-            _rhMin = Slider(columns[0], "rhMinPct", "rh-min", 2f, 80f, 0f, v => v.ToString("F0") + " %", v => ApplyManualWeather());
+            _tempMax = Slider(columns[0], "Highest air temperature of the day", "temp-max", 0f, 50f, 0f, v => Units.Temperature(v), v => ApplyManualWeather());
+            _tempMin = Slider(columns[0], "Lowest air temperature of the day", "temp-min", -10f, 40f, 0f, v => Units.Temperature(v), v => ApplyManualWeather());
+            _rhMin = Slider(columns[0], "Lowest relative humidity of the day", "rh-min", 2f, 80f, 0f, v => v.ToString("F0") + " %", v => ApplyManualWeather());
 
             // The Wind Solver (docs/decisions.md, decision D31) and the Wind Nest (decision D32).
             Group(columns[1], "Wind Solver");
@@ -655,7 +676,7 @@ namespace FireCA
             }) { name = "wind-nest-move" }));
 
             Group(columns[2], "Fire");
-            _couplingGain = Slider(columns[2], "couplingGain (0 turns fire coupling off)", "coupling-gain", 0f, 2f, _app.CouplingGain,
+            _couplingGain = Slider(columns[2], "Fire coupling gain (0 turns fire coupling off)", "coupling-gain", 0f, 2f, _app.CouplingGain,
                 Fixed2, v => _app.CouplingGain = v);
             _liveMoisture = Slider(columns[2], "Live fuel moisture", "live-moisture", 30f, 300f, 100f, v => v.ToString("F0") + " %",
                 v => _app.SetLiveMoisture(v / 100f));
@@ -694,13 +715,20 @@ namespace FireCA
             _couplingGain.Sync(_app.CouplingGain);
             float sunElevation = Mathf.Asin(Mathf.Clamp(weather.SunDirection.y, -1f, 1f)) * Mathf.Rad2Deg;
             _weatherReadout.text =
-                $"Air {weather.ReferenceTempC:F1} deg C, humidity {weather.ReferenceRhPct:F0} percent, sun elevation {sunElevation:F0} degrees. " +
+                $"Air {Units.Temperature(weather.ReferenceTempC)}, humidity {weather.ReferenceRhPct:F0} percent, sun elevation {sunElevation:F0} degrees. " +
                 $"Fuel moisture: 10-h {weather.M10 * 100f:F1}, 100-h {weather.M100 * 100f:F1}, live {weather.MLive * 100f:F0} percent.";
         }
 
         // ---- Display tab ----
 
         UiSwitch _unitSwitch;
+        UiSlider _fuelSmoothing;
+
+        /// <summary>
+        /// True when the "Fuel color smoothing" slider changes the picture: the Ground Image does not cover the fuel
+        /// colors of the 3D terrain completely (decision D47).
+        /// </summary>
+        public bool FuelSmoothingHasEffect => _app.Overlays.GroundImage == null || _app.Overlays.GroundImageOpacity < 0.995f;
 
         void BuildDisplayTab(VisualElement page)
         {
@@ -717,7 +745,7 @@ namespace FireCA
             }) { name = "overlay-list" };
             columns[0].Add(_overlayList);
             Slider(columns[0], "Overlay opacity", "overlay-opacity", 0f, 1f, Overlays.DefaultOpacity, Percent01, v => _app.Overlays.SetOpacity(v));
-            Slider(columns[0], "Fuel color smoothing", "fuel-color-smoothing", 0f, Overlays.MaxFuelColorSmoothingM,
+            _fuelSmoothing = Slider(columns[0], "Fuel color smoothing", "fuel-color-smoothing", 0f, Overlays.MaxFuelColorSmoothingM,
                 _app.Overlays.FuelColorSmoothingM, v => v.ToString("F0") + " m", v => _app.Overlays.SetFuelColorSmoothing(v));
             // The slider has an effect when the Scenario has a Ground Image.
             Slider(columns[0], "Ground Image opacity", "ground-image-opacity", 0f, 1f,
@@ -730,7 +758,7 @@ namespace FireCA
                 Switch(columns[0], "Vegetation", "vegetation", vegetation.Visible, on => vegetation.Visible = on);
                 Slider(columns[0], "Vegetation density", "vegetation-density", 0f, 1f, vegetation.Density, Percent01, v => vegetation.Density = v);
                 Slider(columns[0], "Vegetation draw distance", "vegetation-distance", Vegetation.MinDrawDistanceM, Vegetation.MaxDrawDistanceM,
-                    vegetation.DrawDistanceM, v => v.ToString("F0") + " m", v => vegetation.DrawDistanceM = v);
+                    vegetation.DrawDistanceM, v => Units.Distance(v), v => vegetation.DrawDistanceM = v);
                 Switch(columns[0], "Flames and smoke on burning plants", "vegetation-effects", vegetation.EffectsVisible, on => vegetation.EffectsVisible = on);
                 Switch(columns[0], "Plant shadows", "vegetation-shadows", vegetation.CastShadows, on => vegetation.CastShadows = on);
             }
@@ -773,9 +801,9 @@ namespace FireCA
                 columns[2].Add(new UiSelect(mapNames, 0, index => { _map.MapOverlay = Overlays.Find(mapNames[index]); RefreshLegend(); }) { name = "map-overlay-list" });
                 Slider(columns[2], "Map Overlay opacity", "map-overlay-opacity", 0f, 1f, _map.MapOverlayOpacity, Percent01, v => _map.MapOverlayOpacity = v);
                 Switch(columns[2], "Contour lines", "map-contours", _map.ContoursVisible, on => _map.ContoursVisible = on);
-                Switch(columns[2], "Ghost Run", "map-ghost", _map.GhostVisible, on => _map.GhostVisible = on);
+                Switch(columns[2], "Ghost Run outlines", "map-ghost", _map.GhostVisible, on => _map.GhostVisible = on);
                 Switch(columns[2], "Surface wind arrows", "map-wind-arrows", _map.WindArrowsVisible, on => _map.WindArrowsVisible = on);
-                Switch(columns[2], "Map furniture", "map-furniture-switch", _map.FurnitureVisible, on => { _map.FurnitureVisible = on; RefreshView(); });
+                Switch(columns[2], "Scale bar, north arrow, pointer readout", "map-furniture-switch", _map.FurnitureVisible, on => { _map.FurnitureVisible = on; RefreshView(); });
             }
         }
 
@@ -796,8 +824,13 @@ namespace FireCA
             _legend.Clear();
             OverlayInfo overlay = MainOverlay;
             _legendOverlay = MainOverlayKey;
-            _legend.style.display = overlay != null ? DisplayStyle.Flex : DisplayStyle.None;
-            if (overlay == null) return;
+            bool mapMain = _map != null && _map.MapIsMain;
+            _legend.style.display = overlay != null || mapMain ? DisplayStyle.Flex : DisplayStyle.None;
+            if (overlay == null)
+            {
+                if (mapMain) AddMapSymbols();
+                return;
+            }
 
             _legend.Add(UiStyle.Caption(_map != null && _map.MapIsMain ? "Map Overlay" : "Overlay"));
             _legend.Add(UiStyle.Text_(overlay.Name, "fc-bold", "fc-legend-name"));
@@ -809,7 +842,9 @@ namespace FireCA
                 rangeText = $"{range.x:F0} to {range.y:F0}";
             }
 
-            var unitLine = UiStyle.Text_($"Unit: {overlay.Unit}. Range: {rangeText}.", "fc-small", "fc-dim");
+            string unit = overlay.Unit;
+            LegendUnits(overlay, ref unit, ref rangeText);
+            var unitLine = UiStyle.Text_($"Unit: {unit}. Range: {rangeText}.", "fc-small", "fc-dim");
             unitLine.style.marginBottom = 4;
             _legend.Add(unitLine);
 
@@ -829,18 +864,59 @@ namespace FireCA
                 string[] range = rangeText.Split(new[] { " to " }, StringSplitOptions.None);
                 // The color map of the Arrival time Overlay spans 6 simulated hours, then repeats.
                 ends.Add(UiStyle.Text_(range.Length == 2 ? range[0] : "0 h", "fc-mono", "fc-small", "fc-dim"));
-                ends.Add(UiStyle.Text_(overlay.Unit, "fc-mono", "fc-small", "fc-dim"));
+                ends.Add(UiStyle.Text_(unit, "fc-mono", "fc-small", "fc-dim"));
                 ends.Add(UiStyle.Text_(range.Length == 2 ? range[1].Split(',')[0] : "6 h", "fc-mono", "fc-small", "fc-dim"));
                 _legend.Add(ends);
+            }
+            if (mapMain) AddMapSymbols();
+            foreach (VisualElement child in _legend.Query<VisualElement>().Build()) child.pickingMode = PickingMode.Ignore;
+        }
+
+        /// <summary>The names of the map symbols in the legend, in order. The symbols of Lesson Mode follow the first three.</summary>
+        public static readonly string[] MapSymbolNames =
+        {
+            "Fire perimeter", "Flaming now", "Burned",
+            "Spot Fire, for 5 minutes", "Fireline", "Fireline that the fire crossed", "Retardant", "Water, half is gone after about 20 minutes",
+        };
+
+        // The symbols of the Map View: the fire, and in Lesson Mode the Spot Fires and the Treatment (decision D47).
+        void AddMapSymbols()
+        {
+            var caption = UiStyle.Caption("Map symbols");
+            if (_legend.childCount > 0) caption.style.marginTop = 10;
+            _legend.Add(caption);
+            _legend.Add(Swatch(Color.white, MapSymbolNames[0], SwatchShape.Line));
+            _legend.Add(Swatch(UiStyle.Fire, MapSymbolNames[1]));
+            _legend.Add(Swatch(UiStyle.Hex(0x3A3A3A), MapSymbolNames[2]));
+            if (_app.LessonMode)
+            {
+                _legend.Add(Swatch(UiStyle.Alert, MapSymbolNames[3], SwatchShape.Ring));
+                _legend.Add(Swatch(SuppressionUi.FirelineColor, MapSymbolNames[4], SwatchShape.Line));
+                _legend.Add(Swatch(UiStyle.Alert, MapSymbolNames[5], SwatchShape.Line));
+                _legend.Add(Swatch(SuppressionUi.RetardantColor, MapSymbolNames[6]));
+                _legend.Add(Swatch(SuppressionUi.WaterColor, MapSymbolNames[7]));
             }
             foreach (VisualElement child in _legend.Query<VisualElement>().Build()) child.pickingMode = PickingMode.Ignore;
         }
 
-        static VisualElement Swatch(Color color, string text)
+        enum SwatchShape { Box, Line, Ring }
+
+        static VisualElement Swatch(Color color, string text, SwatchShape shape = SwatchShape.Box)
         {
             var row = UiStyle.Box("fc-swatch-row");
             var box = UiStyle.Box("fc-swatch");
-            box.style.backgroundColor = color;
+            if (shape == SwatchShape.Ring)
+            {
+                box.style.borderTopWidth = box.style.borderBottomWidth = box.style.borderLeftWidth = box.style.borderRightWidth = 2;
+                box.style.borderTopColor = box.style.borderBottomColor = box.style.borderLeftColor = box.style.borderRightColor = color;
+                box.style.borderTopLeftRadius = box.style.borderTopRightRadius = box.style.borderBottomLeftRadius = box.style.borderBottomRightRadius = 6;
+            }
+            else box.style.backgroundColor = color;
+            if (shape == SwatchShape.Line)
+            {
+                box.style.height = 3;
+                box.style.borderTopLeftRadius = box.style.borderTopRightRadius = box.style.borderBottomLeftRadius = box.style.borderBottomRightRadius = 0;
+            }
             row.Add(box);
             row.Add(UiStyle.Text_(text, "fc-small"));
             return row;
@@ -866,7 +942,7 @@ namespace FireCA
             else
             {
                 _clockReadout.text = clock.Readout;
-                _barDay.text = $"DAY {clock.Day}";
+                _barDay.text = DateText(clock.Day).ToUpperInvariant();
                 _barClock.text = $"{h:00}:{m:00}:{s:00}";
             }
             if (_slowGpuNotice != null)
@@ -884,9 +960,45 @@ namespace FireCA
             _playIcon.Set(clock.Playing ? UiIcon.Pause : UiIcon.Play, clock.Playing ? UiStyle.Wind : spinningUp ? UiStyle.Off : UiStyle.Text);
         }
 
+        UnitSystem _unitsShown = Units.System;
+
+        /// <summary>The date of a day of the run, from the day of the year of the Scenario: "Jul 6".</summary>
+        public string DateText(int day)
+        {
+            int dayOfYear = _app != null && _app.Scenario != null && _app.Scenario.Data != null ? _app.Scenario.Data.dayOfYear : 1;
+            // A year of 365 days, as the Weather Model has.
+            int index = ((dayOfYear - 1 + day - 1) % 365 + 365) % 365;
+            return new DateTime(2001, 1, 1).AddDays(index).ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>The unit and the range of an Overlay in the Unit System, for the legend.</summary>
+        public static void LegendUnits(OverlayInfo overlay, ref string unit, ref string range)
+        {
+            if (Units.IsSI || overlay == null) return;
+            switch (overlay.Name)
+            {
+                case "Surface wind": unit = Units.WindSpeedUnit; range = $"0 to {Units.WindSpeedValue(20.0):F0}"; break;
+                case "Rate of spread": unit = Units.RateOfSpreadUnit; range = $"{Units.RateOfSpreadValue(0.001):F1} to {Units.RateOfSpreadValue(5.0):F0}, logarithmic"; break;
+                case "Flame length": unit = Units.LengthUnit; range = $"0 to {Units.LengthValue(20.0):F0}"; break;
+                case "Air temperature":
+                    unit = Units.TemperatureUnit;
+                    string[] ends = range.Split(new[] { " to " }, StringSplitOptions.None);
+                    if (ends.Length == 2 && double.TryParse(ends[0], out double low) && double.TryParse(ends[1], out double high))
+                        range = $"{Units.TemperatureValue(low):F0} to {Units.TemperatureValue(high):F0}";
+                    break;
+            }
+        }
+
         void Update()
         {
             if (_app == null || _panel == null) return;
+            if (_unitsShown != Units.System)
+            {
+                // The sliders and the legend show their values in the Unit System.
+                _unitsShown = Units.System;
+                foreach (UiSlider slider in _panel.Query<UiSlider>().Build()) slider.Reformat();
+                RefreshLegend();
+            }
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
             if (keyboard != null && _help != null)
             {
@@ -924,6 +1036,16 @@ namespace FireCA
             if (_tools != null)
                 foreach (var (tool, toggle) in _toolToggles) toggle.SetValueWithoutNotify(_tools.ActiveTool == tool);
             if (_unitSwitch != null) _unitSwitch.SetValueWithoutNotify(!Units.IsSI);
+            if (_fuelSmoothing != null)
+            {
+                // The slider is off while the Ground Image covers the fuel colors.
+                bool effect = FuelSmoothingHasEffect;
+                if (_fuelSmoothing.enabledSelf != effect)
+                {
+                    _fuelSmoothing.SetEnabled(effect);
+                    _fuelSmoothing.style.opacity = effect ? 1f : 0.4f;
+                }
+            }
             if (_suppression != null && _suppression.Ui != null)
                 foreach (var (tool, toggle) in _orderToggles) toggle.SetValueWithoutNotify(_suppression.Ui.Tool == tool);
             if (_probeTool != null) _probeTool.SetValueWithoutNotify(_probes.ToolOn);

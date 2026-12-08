@@ -17,8 +17,12 @@ namespace FireCA
         /// <summary>One chain per hour, in m/min.</summary>
         public const double ChainPerHourMPerMin = 0.33528;
         public const double MphMps = 0.44704;
+        /// <summary>One knot, in m/s. The wind speed of the US fire units is in knots (docs/decisions.md, decision D47).</summary>
+        public const double KnotMps = 1852.0 / 3600.0;
+        /// <summary>The Unit System at the start of the scene.</summary>
+        public const UnitSystem Default = UnitSystem.USFire;
 
-        public static UnitSystem System { get; private set; } = UnitSystem.SI;
+        public static UnitSystem System { get; private set; } = Default;
         public static bool IsSI => System == UnitSystem.SI;
         /// <summary>Raised after the Unit System changes.</summary>
         public static event Action Changed;
@@ -53,11 +57,19 @@ namespace FireCA
 
         public static string FlameLength(double meters) => Length(meters);
 
-        public static double WindSpeedValue(double metersPerSecond) => IsSI ? metersPerSecond : metersPerSecond / MphMps;
-        public static string WindSpeedUnit => IsSI ? "m/s" : "mi/h";
+        public static double WindSpeedValue(double metersPerSecond) => IsSI ? metersPerSecond : metersPerSecond / KnotMps;
+        public static string WindSpeedUnit => IsSI ? "m/s" : "kt";
         public static string WindSpeed(double metersPerSecond) => $"{WindSpeedValue(metersPerSecond):F1} {WindSpeedUnit}";
 
-        public static string Temperature(double celsius) => IsSI ? $"{celsius:F1} deg C" : $"{celsius * 9.0 / 5.0 + 32.0:F1} deg F";
+        public static double TemperatureValue(double celsius) => IsSI ? celsius : celsius * 9.0 / 5.0 + 32.0;
+        public static string TemperatureUnit => IsSI ? "deg C" : "deg F";
+        public static string Temperature(double celsius) => $"{TemperatureValue(celsius):F1} {TemperatureUnit}";
+
+        /// <summary>A rate of spread without the unit: m/min or chains/h.</summary>
+        public static double RateOfSpreadValue(double metersPerSecond) => IsSI ? metersPerSecond * 60.0 : metersPerSecond * 60.0 / ChainPerHourMPerMin;
+        public static string RateOfSpreadUnit => IsSI ? "m/min" : "chains/h";
+        public static double LengthValue(double meters) => IsSI ? meters : meters / FootM;
+        public static string LengthUnit => IsSI ? "m" : "ft";
 
         public static string Elevation(double meters) => IsSI ? $"{meters:F0} m" : $"{meters / FootM:F0} ft";
 
@@ -73,13 +85,13 @@ namespace FireCA
             if (maxMeters >= MileM)
             {
                 double miles = RoundDown(maxMeters / MileM);
-                text = $"{miles:G3} miles";
+                text = miles == 1.0 ? "1 mile" : $"{miles:G3} miles";
                 return miles * MileM;
             }
             if (maxMeters >= ChainM)
             {
                 double chains = RoundDown(maxMeters / ChainM);
-                text = $"{chains:G3} chains";
+                text = chains == 1.0 ? "1 chain" : $"{chains:G3} chains";
                 return chains * ChainM;
             }
             double feet = RoundDown(maxMeters / FootM);

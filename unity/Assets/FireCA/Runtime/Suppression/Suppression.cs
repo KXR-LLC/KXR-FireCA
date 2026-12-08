@@ -514,6 +514,11 @@ namespace FireCA
         /// The times of an Order for a Resource: the time of the Orders in the queue, the travel time to the start,
         /// and the work time. The estimate uses the tables only and no value from the future of the simulation.
         /// </summary>
+        /// <summary>The reason that a Resource cannot finish a line, for the help text of an Order tool (decision D47).</summary>
+        public string ImpossibleReason(Resource r) => r != null && r.Type == ResourceType.Dozer
+            ? $"A dozer cannot cross a slope steeper than {Settings.dozerMaxSlopePct:F0} percent, or water."
+            : "A part of the way is on ground that the Resource cannot cross.";
+
         public OrderEstimate Estimate(Resource r, OrderKind kind, IReadOnlyList<Vector2> points)
         {
             var estimate = new OrderEstimate();

@@ -64,7 +64,9 @@ The Tool Bar is at the top left of the screen. A toggle has a bright frame while
 | {Swap} | Swap button | Exchanges the Main View and the Inset |
 | {Inset} | Inset toggle | Hides and shows the Inset |
 
-The clock of the Tool Bar shows the day and the solar time of the Sim Clock.
+The clock of the Tool Bar shows the calendar date and the solar time of the Sim Clock, for example "JUL 6" and "12:00".
+
+Each control of the Tool Bar and of the Control Panel has a tooltip. Hold the pointer on a control for a moment, and a short text says what the control does.
 
 The tools below are on show only while the Map View is the Main View.
 
@@ -87,7 +89,7 @@ Only one tool is on at a time. The Escape key stops the active measurement tool 
 
 # Time
 
-The Sim Clock is the time of the simulation. The clock shows the day and the solar time, so noon is the time of the highest sun.
+The Sim Clock is the time of the simulation. The clock shows the calendar date of the Scenario and the solar time, so noon is the time of the highest sun.
 
 - The play button starts and pauses the Sim Clock.
 - The time scale is the count of simulated seconds per real second. The two step buttons move through the values 1, 2, 5, 10, 30, 60, 120, 300, 600, and 1000.
@@ -138,7 +140,7 @@ The Map View is a map of the Scenario with north at the top. The Map View shows 
 | Click on a Probe pin | Selects the Probe |
 | Click on a Resource icon | Selects the Resource |
 
-The map furniture at the bottom left shows a north arrow, a scale bar, and the values at the pointer: X and Z, elevation, slope, and fuel model. A wedge shows the position and the view direction of the 3D camera.
+The map furniture at the bottom left shows a north arrow, a scale bar, and the values at the pointer: East and North in meters from the corner of the Scenario, elevation, slope, and fuel model. A wedge shows the position and the view direction of the 3D camera.
 
 ## Map layers
 
@@ -146,7 +148,9 @@ The "Map" group on the Display tab of the Control Panel has the controls below.
 
 - The Map Overlay list selects the data layer of the map. The Map Overlay is independent of the Overlay of the 3D view.
 - The Map Overlay opacity sets the strength of the data layer.
-- Four switches show and hide the contour lines, the Ghost Run, the Surface Wind arrows, and the map furniture.
+- Four switches show and hide the contour lines, the Ghost Run outlines, the Surface Wind arrows, and the map furniture. The switch of the map furniture has the label "Scale bar, north arrow, pointer readout".
+
+While the Map View is the Main View, the legend at the bottom left has the part "MAP SYMBOLS". The part shows the fire perimeter, the flaming cells, and the burned cells. In Lesson Mode it also shows the Spot Fire ring, the Fireline, the Fireline that the fire crossed, the retardant, and the water.
 
 The contour lines have a thin line each 20 m and a thicker line each 100 m.
 
@@ -221,7 +225,7 @@ The Overlays "Rate of spread" and "Flame length" show the fire danger before a f
 - The "Vegetation" group shows and hides the Plants and sets their density and their draw distance.
 - The "Smoke" group shows and hides the smoke and sets its look.
 - The "Wind Particles" group shows and hides the particles that follow the wind.
-- The switch "US fire units" changes every readout from SI units to feet, chains, acres, miles per hour, and degrees Fahrenheit. The simulation does not change.
+- The switch "US fire units" is on at startup. The readouts are in feet, chains, acres, knots, and degrees Fahrenheit. With the switch off, the readouts are in SI units. The simulation does not change.
 - The "Presentation scale" slider makes every part of the interface larger, for a class that reads the screen from a distance.
 
 **Note:** One chain is 20.1 m. One chain per hour is 0.335 m/min. One acre is 0.405 ha.
@@ -405,7 +409,7 @@ The Resources work in Lesson Mode only. The Resource Panel closes while Lesson M
 2. Select a Resource with a click on its row in the Resource Panel, or on its icon on the map.
 3. For a hand crew or a dozer, select the Place tool and click the map. The placement takes no time. After the placement, the Resource moves only by travel.
 4. Select an Order tool and draw. The table below gives the input of each tool.
-5. The help text at the bottom of the screen shows the length of the line, the travel time, the work time, and the clock time at which the work will be complete.
+5. The help text at the bottom of the screen shows the length of the line, the travel time, the work time, and the clock time at which the work will be complete. When an Order is not possible, the help text gives the reason, for example a slope that is too steep for the dozer.
 
 | Order | You draw | Resources |
 |---|---|---|

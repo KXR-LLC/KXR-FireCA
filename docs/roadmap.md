@@ -20,6 +20,7 @@
 | Crown fire | Fire in the tree canopy, and Firebrands from torching trees | Canopy layers of LANDFIRE |
 | Firefighter tools | Time margin to a safety zone, lookout viewshed, and a spot weather forecast exercise | M11, M13 |
 | Slower GPUs | The open tests and the open work for a GPU slower than the RTX 5090 | Reports from testers |
+| Review of release 0.6.1 | Units, tooltips, legends, the perimeter colored by growth, the Arrival time Overlay, positions as latitude and longitude. `review-2026-12.md` holds the list. | None |
 
 ## Slower GPUs
 

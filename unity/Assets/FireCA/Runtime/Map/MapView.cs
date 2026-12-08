@@ -300,7 +300,7 @@ namespace FireCA
         }
 
         public static string ReadoutLine(in MapReadout r) => r.Inside
-            ? $"X {r.XM:F0} m   Z {r.ZM:F0} m   {Units.Elevation(r.ElevationM)}   slope {r.SlopePct:F0} %   {r.FuelName}"
+            ? $"East {r.XM:F0} m   North {r.ZM:F0} m   elevation {Units.Elevation(r.ElevationM)}   slope {r.SlopePct:F0} %   fuel {r.FuelName}"
             : "";
 
         // ---- the Map Shader ----

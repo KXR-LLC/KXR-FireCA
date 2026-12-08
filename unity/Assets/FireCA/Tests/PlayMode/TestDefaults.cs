@@ -15,6 +15,9 @@ public sealed class TestDefaults
         FireCAApp.StartupLessonMode = false;
         // The tests of M1 to M13 run with the Firebrands switch off. A test of the Firebrands turns it on for itself.
         FireCAApp.StartupFirebrands = false;
+        // The tests read values in SI. A test of the US fire units sets them for itself.
+        FireCAApp.StartupUnitSystem = UnitSystem.SI;
+        Units.Set(UnitSystem.SI);
     }
 
     [OneTimeTearDown]
@@ -22,5 +25,6 @@ public sealed class TestDefaults
     {
         FireCAApp.StartupLessonMode = true;
         FireCAApp.StartupFirebrands = true;
+        FireCAApp.StartupUnitSystem = Units.Default;
     }
 }

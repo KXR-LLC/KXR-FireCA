@@ -150,7 +150,8 @@ namespace FireCA
                     int fuel = _view != null ? _view.ReadoutAt(Draft.Count > 0 ? Draft[0] : PointerWorld).FuelCode : 0;
                     int needed = SuppressionTables.RequiredCoverage(fuel);
                     text = $"Drop at coverage level {CoverageLevel}: a swath of {Units.Distance(size.x)} by {Units.Distance(size.y)}. " +
-                        (needed > 0 ? $"The fuel here needs level {needed}. " : "") + "Click the start point, then a point in the direction.";
+                        (needed > 0 ? $"The fuel here needs level {needed}. " : "") + "Click the start point, then a point in the direction." +
+                        (Selected.Type == ResourceType.Helicopter ? " Water dries: half of it is gone after about 20 minutes." : "");
                 }
                 else if (Draft.Count == 0) text = $"{ToolName(Tool)}: click each point of the line for {Selected.Name}. A double click ends the line.";
                 else
@@ -159,10 +160,12 @@ namespace FireCA
                     var points = new List<Vector2>(Draft) { PointerWorld };
                     OrderEstimate e = _suppression.Estimate(Selected, KindOf(Tool), points);
                     DraftEstimate = e;
+                    // The instruction stays on show during the drawing (decision D47).
+                    const string end = " A double click ends the line. Esc stops the tool.";
                     text = !e.Possible
-                        ? $"{ToolName(Tool)}: {Selected.Name} cannot finish this line."
+                        ? $"{ToolName(Tool)}: {Selected.Name} cannot finish this line. {_suppression.ImpossibleReason(Selected)}" + end
                         : $"{ToolName(Tool)} of {Units.Distance(e.SurfaceM)}: travel {Duration(e.QueueS + e.TravelS)}, work {Duration(e.WorkS)}, " +
-                          $"complete at {Annotation.ClockTime(_app.Clock, e.CompleteS)}.";
+                          $"complete at {Annotation.ClockTime(_app.Clock, e.CompleteS)}." + end;
                 }
             }
             HelpText = text;

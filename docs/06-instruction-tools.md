@@ -54,11 +54,11 @@ The audience reads the display from across a room. The rules below apply to ever
 | Area | ha | acres |
 | Rate of spread | m/min | chains/h |
 | Flame length | m | ft |
-| Wind speed | m/s | mi/h |
+| Wind speed | m/s | knots (kt) |
 | Temperature | deg C | deg F |
 | Elevation | m | ft |
 
-1. The Control Panel must have a Unit System switch on the Display tab. The default must be SI.
+1. The Control Panel must have a Unit System switch on the Display tab. The default must be the US fire units (decision D47 in `decisions.md`).
 2. Every readout of the Stats HUD, the Probe Panel, the Graph Panel, the Measurements, and the Score Card must follow the Unit System.
 3. The simulation must stay in SI. The Unit System must change the display only.
 
@@ -112,7 +112,7 @@ The Map Shader composes the layers below, from bottom to top.
 
 ### Coordinate readout
 
-When the pointer is over the Map View as the Main View, the map furniture must show the values at the pointer: X and Z in meters, elevation, slope in percent, and fuel model name. The readout must use the CPU copy of Elevation and a CPU copy of Fuel.
+When the pointer is over the Map View as the Main View, the map furniture must show the values at the pointer, each with its name: East and North in meters, elevation, slope in percent, and fuel model name. East is the X coordinate and North is the Z coordinate. The readout must use the CPU copy of Elevation and a CPU copy of Fuel.
 
 ## Measurement Tools
 

@@ -107,6 +107,10 @@ namespace FireCA
             _r0 = UiStyle.Readout(_behavior, "No-wind rate of spread");
             _head = UiStyle.Readout(_behavior, "Head rate of spread", true);
             _headDirection = UiStyle.Readout(_behavior, "Head direction");
+            // The values are of this one cell, and do not depend on the place of the fire (decision D47).
+            UiTip.Set(_r0.parent, "The rate of spread that the fuel of this cell gives on flat ground with no wind.");
+            UiTip.Set(_head.parent, "The rate of spread that a fire head has in this cell now, from the fuel, the moisture, the wind, and the slope of the cell. The value does not depend on the place of the fire.");
+            UiTip.Set(_headDirection.parent, "The direction of the fastest spread in this cell, from the wind and the slope.");
             _flame = UiStyle.Readout(_behavior, "Flame length", true);
             _reaction = UiStyle.Readout(_behavior, "Reaction intensity");
             _class = UiStyle.Readout(_behavior, "Fire behavior class");

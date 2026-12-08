@@ -55,7 +55,7 @@ The Control Panel selects one Overlay or none. Each scalar Overlay uses the same
 | Insolation | Insolation | 0 to 1100 W/m2 |
 | Slope | Slope | 0 to 120 percent |
 
-1. The Control Panel must show a legend with the name, the unit, and the range of the selected Overlay.
+1. The Control Panel must show a legend with the name, the unit, and the range of the selected Overlay. The unit and the range of the Overlays "Surface wind", "Rate of spread", "Flame length", and "Air temperature" must follow the Unit System. While the Map View is the Main View, the legend must also show the part "MAP SYMBOLS" of decision D47 in `decisions.md`.
 2. The air temperature and relative humidity Overlays must call the same HLSL functions that the Weather Model calls.
 3. The Overlay opacity must have a slider from 0 to 1, with a default of 0.8.
 
@@ -173,7 +173,7 @@ The Tool Bar holds the items below.
 | Ignite toggle | Turns the ignite tool on and off |
 | Time scale group | A play and pause toggle for the Sim Clock, and two buttons that step the time scale through 1, 2, 5, 10, 30, 60, 120, 300, 600, and 1000 |
 | Orbit toggle | Turns the orbit tool of the camera on and off |
-| Clock | The day and the solar time of the Sim Clock |
+| Clock | The calendar date and the solar time of the Sim Clock, for example "JUL 6" and "12:00". The date comes from `dayOfYear` of the Scenario. |
 | Probe toggle | Turns the Probe tool on and off. The tool works in both views. |
 | Swap button | Exchanges the Main View and the Inset |
 | Inset toggle | Hides and shows the Inset |
@@ -195,17 +195,17 @@ The Control Panel is a panel under the Tool Bar. The Control Panel is closed at 
 | Tools | Snapshots | "Take Snapshot", the list of Snapshots with "Restore" and "Delete", the time of the Baseline Run, "Run Baseline", and the list of Ghost Runs with a visibility switch each |
 | Tools | Slice tool | Slice plane switch, field list, cut list, position |
 | Tools | Annotations | List of the newest 8 Annotations with a visibility switch each, "Delete all Measurements", "Score Card" |
-| Weather, Wind, Fire | Weather | "Use Scenario weather" switch, background wind speed, background wind direction, `tempMaxC`, `tempMinC`, `rhMinPct` |
+| Weather, Wind, Fire | Weather | "Use Scenario weather" switch, background wind speed, background wind direction, "Highest air temperature of the day" (`tempMaxC`), "Lowest air temperature of the day" (`tempMinC`), "Lowest relative humidity of the day" (`rhMinPct`) |
 | Weather, Wind, Fire | Wind Solver | Advection sharpness, vorticity confinement |
 | Weather, Wind, Fire | Wind Nest | Wind Nest switch, cell size, "Move the Wind Nest to the view" |
-| Weather, Wind, Fire | Fire | `couplingGain` slider (0 to 2), live fuel moisture |
+| Weather, Wind, Fire | Fire | "Fire coupling gain" slider (`couplingGain`, 0 to 2), live fuel moisture |
 | Weather, Wind, Fire | Firebrands | Firebrands switch, "Firebrand rate" slider (0 to 4) |
 | Display | Overlay | Overlay list, Overlay opacity, fuel color smoothing, Ground Image opacity |
 | Display | Vegetation | Vegetation switch, density, draw distance, effects switch, shadow switch |
 | Display | Smoke | Smoke switch, density, darkness, billows, turbulence |
 | Display | Wind Particles | Wind Particles switch, count, width, opacity, color by rising and sinking air |
-| Display | Units and scale | Unit System switch (SI or US fire units), Presentation scale (1.0 to 2.0) |
-| Display | Map | Map Overlay list, Map Overlay opacity, and a switch each for the contour lines, the Ghost Run, the Surface Wind arrows, and the map furniture |
+| Display | Units and scale | Unit System switch "US fire units" (on at startup), Presentation scale (1.0 to 2.0) |
+| Display | Map | Map Overlay list, Map Overlay opacity, and a switch each for the contour lines, the Ghost Run outlines, the Surface Wind arrows, and the map furniture. The switch of the map furniture has the label "Scale bar, north arrow, pointer readout". |
 
 The UI does not use the default theme of Unity. The style sheet `Assets/FireCA/UI/FireCA.uss` and the custom controls in `Runtime/UI/UiControls.cs` draw every control. The typeface is B612.
 
@@ -213,6 +213,9 @@ The UI does not use the default theme of Unity. The style sheet `Assets/FireCA/U
 2. Reset must reload the Scenario and set the Sim Clock to zero.
 3. Clear Fire must set the Arrival Time of every cell to `1.0e30` and must clear the Smoke texture.
 4. While the ignite tool is on, a click on the terrain must ignite the cells at the hit point.
+5. Each control of the Tool Bar and each control in the list `ControlPanelTips.ByName` must have a tooltip. The tooltip must show after the pointer rests on the control for 450 ms, and the tooltip must not take the pointer (decision D47).
+6. The sliders of the weather and the draw distance of the Vegetation must show their values in the Unit System.
+7. The "Fuel color smoothing" slider must be disabled while a Ground Image with full opacity covers the fuel colors.
 
 ## Help Panel
 

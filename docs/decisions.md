@@ -1121,3 +1121,29 @@ The benchmark of the Windows player of release 0.6.1 at 2560 x 1440 on one RTX 5
 - The Fire steps outside Lesson Mode have a step budget of 8 and no time budget.
 - The slow GPU notice is not yet seen on a screen. It uses the same place as the top of the Control Panel.
 - `roadmap.md`, section "Slower GPUs", lists the open tests and the open work.
+
+## D47: US fire units by default, tooltips, and plain names
+
+**Question.** A fire weather scientist used release 0.6.1 for the first time in a review meeting (`review-2026-12.md`). The reviewer reads wind speed in knots and temperature in degrees Fahrenheit, and the app started in SI. The reviewer did not know what several controls and several map symbols were: "Map furniture", "Ghost Run", "Fuel color smoothing", the rings on the Map View, the first number of the pointer readout, and "DAY 1" next to the solar time. What must change so that a fire practitioner can read the screen with no help?
+
+**Answer.**
+
+1. The default Unit System is the US fire units, `Units.Default`. The wind speed of the US fire units is in knots, not in mi/h. The switch "US fire units" stays on the Display tab. `FireCAApp.StartupUnitSystem` sets the Unit System at startup, and the PlayMode tests set it to SI.
+2. The sliders of the weather, the draw distance of the Vegetation, and the legend of the Overlays "Surface wind", "Rate of spread", "Flame length", and "Air temperature" follow the Unit System. Before this decision they were in SI only.
+3. Each control of the Tool Bar and each control in the list `ControlPanelTips.ByName` has a tooltip. UI Toolkit shows no tooltip in a player, so `UiTip` draws its own: a card of text near the pointer, after the pointer rests on a control for 450 ms. The card does not take the pointer.
+4. Controls have plain names. "Map furniture" is "Scale bar, north arrow, pointer readout". "Ghost Run" is "Ghost Run outlines". The weather sliders have the names "Highest air temperature of the day", "Lowest air temperature of the day", and "Lowest relative humidity of the day". The `couplingGain` slider has the name "Fire coupling gain (0 turns fire coupling off)".
+5. While the Map View is the Main View, the legend has a part "MAP SYMBOLS": the fire perimeter, the flaming cells, and the burned cells. In Lesson Mode the part also has the Spot Fire ring, the Fireline, the breached Fireline, the retardant, and the water.
+6. The pointer readout names each value: East, North, elevation, slope, and fuel.
+7. The clock of the Tool Bar shows the calendar date of the Sim Clock, for example "JUL 6", and a rule between the date and the solar time. The date comes from `dayOfYear` of the Scenario. The year has 365 days.
+8. The help line of an Order keeps the text "A double click ends the line." next to the estimate. When an Order is not possible, the help line gives the reason, for example the slope limit of the dozer. The help line of a helicopter Drop says that water dries.
+9. On the Probe Panel, the rows "No-wind rate of spread", "Head rate of spread", and "Head direction" have a tooltip. The tooltip says that the value is the rate that a fire has at this place under the present conditions, with or without a fire there.
+10. The "Fuel color smoothing" slider stays. The slider is disabled while a Ground Image with full opacity covers the fuel colors, because the slider then changes nothing on the screen.
+
+**Reason.** The first users of the app outside the team are fire practitioners in the United States, and the review showed that the units and the names cost them time. A tooltip costs no screen area. The smoothing slider has an effect on a Scenario with no Ground Image, so it is not removed.
+
+**Open points.**
+
+- The pointer readout gives East and North in meters from the corner of the Scenario in both Unit Systems. Latitude and longitude are group D of `review-2026-12.md`.
+- The tooltips of the Probe Panel, the Graph Panel, and the Score Card cover three rows only.
+- The tooltip card was tested with injected pointer events in the Editor. It is not yet seen in a standalone player.
+- The colors of the Overlays do not change in this decision. The fixed palette is group F of `review-2026-12.md`.

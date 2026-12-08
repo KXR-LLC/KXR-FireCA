@@ -300,6 +300,9 @@ namespace FireCA
             _valueText.text = _format(Value);
         }
 
+        /// <summary>Writes the value text again, after a change of the Unit System.</summary>
+        public void Reformat() => _valueText.text = _format(Value);
+
         /// <summary>Sets the value from the model. The call does nothing while the user drags the slider.</summary>
         public void Sync(float value)
         {

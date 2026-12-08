@@ -174,6 +174,8 @@ namespace FireCA
         // ---- Lesson Mode (docs/06-instruction-tools.md) ----
 
         /// <summary>The Lesson Mode setting at the start of the scene. The tests of M1 to M11 set false.</summary>
+        /// <summary>The Unit System at the start of the scene. The tests set SI.</summary>
+        public static UnitSystem StartupUnitSystem = Units.Default;
         public static bool StartupLessonMode = true;
 
         /// <summary>
@@ -435,8 +437,8 @@ namespace FireCA
             // off. The argument "-lessonMode 0" does the same for a normal start.
             _lessonMode = StartupLessonMode && CommandLine.Value("-firecaBench") == null && CommandLine.Value("-lessonMode") != "0";
             _firebrands = StartupFirebrands && CommandLine.Value("-firebrands") != "0";
-            // The default Unit System is SI at each start of the scene.
-            Units.Set(UnitSystem.SI);
+            // The default Unit System is the US fire units at each start of the scene (decision D47).
+            Units.Set(StartupUnitSystem);
             // The simulation keeps running when the window does not have the focus.
             Application.runInBackground = true;
             StartupDiagnostics.ApplyAtAwake(this);
