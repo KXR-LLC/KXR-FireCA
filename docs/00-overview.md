@@ -3,7 +3,7 @@
 ## TL;DR
 
 - KXR-FireCA simulates and renders a wildland fire in a canyon, in Unity 6 with HDRP, on one RTX 5090.
-- A 4096 x 4096 Fire Grid at 2 m per cell carries the fire. A Rothermel surface spread model sets the rate of spread in every cell.
+- A 4096 x 4096 Fire Grid at 2 m per cell carries the fire. A Scenario can set a larger cell, up to 32 m (decision D54 in `decisions.md`). A Rothermel surface spread model sets the rate of spread in every cell.
 - A 256 x 128 x 256 Wind Grid at 32 m per cell carries a 3D wind field. The canyon shapes the wind, the sun drives slope winds, and the fire heats the air.
 - A Weather Model drives temperature, humidity, sunlight, and fuel moisture across one simulated day.
 - All simulation state lives in GPU textures. Compute shaders do every simulation step. The CPU schedules steps and loads files.
@@ -16,8 +16,8 @@ Each term has one meaning in the project. Use each term exactly as written.
 
 | Term | Meaning |
 |---|---|
-| Fire Grid | The 2D grid of 4096 x 4096 cells, 2 m per cell, that covers the terrain surface. |
-| Wind Grid | The 3D grid of 256 x 128 x 256 cells, 32 m per cell, that covers the air above the terrain. |
+| Fire Grid | The 2D grid of up to 4096 x 4096 cells that covers the terrain surface. A cell is 2 m by default. A Scenario can set 2, 4, 8, 16, or 32 m. |
+| Wind Grid | The 3D grid of up to 256 x 128 x 256 cells that covers the air above the terrain. A Wind Grid cell has 16 times the size of a Fire Grid cell: 32 m by default. |
 | Scenario | One folder of input files: an elevation file, a fuel file, and a `scenario.json` file. |
 | Canyon Generator | The editor tool that writes a synthetic Scenario. |
 | Ground Image | The optional color image of the ground of a Scenario. The terrain shows the Ground Image in place of the fuel color. |
@@ -165,8 +165,8 @@ After the Ticks of a frame, the app waits for the GPU. Lesson Mode is off at sta
 | Render pipeline | HDRP |
 | Target hardware | One RTX 5090 (32 GB), Windows, DirectX 12 |
 | Target frame rate | 60 frames per second at 2560 x 1440 |
-| Fire Grid | 4096 x 4096 cells, 2 m per cell, 8192 m per side |
-| Wind Grid | 256 x 128 x 256 cells, 32 m per cell, 4096 m tall |
+| Fire Grid | 4096 x 4096 cells, 2 m per cell, 8192 m per side. The cell size is a Scenario value from 2 m to 32 m (decision D54). |
+| Wind Grid | 256 x 128 x 256 cells, 32 m per cell, 4096 m tall. The cell is 16 Fire Grid cells. |
 | World axes | X is east, Y is up, Z is north. One Unity unit is 1 m. |
 | World origin | The southwest corner of the Fire Grid, at elevation 0 m |
 | Azimuth | Degrees clockwise from north. North is +Z. East is +X. |

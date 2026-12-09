@@ -50,8 +50,10 @@ Documentation in the repository follows `D:\Projects_26\ClaudeWritingGuides\mark
 The steps below rebuild the generated assets of the project.
 
 1. Open `unity/` with Unity 6000.3.16f1.
-2. Run `Tools > FireCA > Setup > Run All Setup Steps`. The step writes both Scenarios, the terrain material, the UI panel settings, the sky profile, and the scene.
+2. Run `Tools > FireCA > Setup > Run All Setup Steps`. The step writes the two generated Scenarios, the terrain material, the UI panel settings, the sky profile, and the scene.
 3. Run the EditMode tests and the PlayMode tests in the Test Runner window.
+
+The elevation files of `south-canyon` and `rhea-fire` are not in the repository. `data/south-canyon/README.md` and `data/rhea/README.md` give the commands that build them.
 
 The command below builds the Plant Models and the Leaf Atlas again (decision D34 in `docs/decisions.md`). The repository holds the two output files, so the command is necessary only after a change to the script.
 

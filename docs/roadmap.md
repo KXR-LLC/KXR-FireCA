@@ -4,7 +4,8 @@
 
 - This document lists the work that is planned and not scheduled. No item here has a milestone.
 - The milestones M0 to M15 are complete. The newest release is 0.7.0.
-- The section "Slower GPUs" holds the open work and the open tests from the releases 0.5.2 to 0.6.1.
+- Release 0.7.0 holds the changes of the review of release 0.6.1, the Scenario `rhea-fire`, and the Firebrands with Lesson Mode off.
+- The section "Slower GPUs" holds the open work and the open tests from the releases 0.5.2 to 0.7.0.
 - An item moves from this document to a milestone when the user asks for the item.
 
 ## Items
@@ -20,28 +21,30 @@
 | Crown fire | Fire in the tree canopy, and Firebrands from torching trees. The canopy cover layer will also give the density of the Vegetation, which shows the fuel type only today. | Canopy layers of LANDFIRE |
 | Firefighter tools | Time margin to a safety zone, lookout viewshed, and a spot weather forecast exercise | M11, M13 |
 | Slower GPUs | The open tests and the open work for a GPU slower than the RTX 5090 | Reports from testers |
-| Review of release 0.6.1 | Units, tooltips, legends, the perimeter colored by growth, the Arrival time Overlay, positions as latitude and longitude. `review-2026-12.md` holds the list. | None |
+| Review of release 0.6.1 | The work groups A to H of `review-2026-12.md` are in release 0.7.0 (decisions D47 to D55). Open from the review: the Pagami Creek Fire, the River Fire, and the cause of the slow head of `rhea-fire`. | The answer of the reviewer on the River Fire |
 
 ## Slower GPUs
 
-The app is sized for one RTX 5090. Three decisions make it usable on a slower GPU: the startup diagnostics (D43), the time budget of the Step Scheduler (D44), and the time budget of the spin-up with the slow GPU notice (D46). None of the three is tested on a slow GPU after release 0.5.2.
+The app is sized for one RTX 5090. Three decisions make it usable on a slower GPU: the startup diagnostics (D43), the time budget of the Step Scheduler (D44), and the time budget of the spin-up with the slow GPU notice (D46). None of the three is tested on a slow GPU after release 0.5.2. Release 0.7.0 is run on the build computer only.
 
-### State on 2 December 2026
+### State on 9 December 2026
 
 | Computer | Newest release run | Result |
 |---|---|---|
-| RTX 5090, Windows (the build computer) | 0.6.1 | The benchmark runs. 558 frames/s paused, 186 frames/s at 60x. |
+| RTX 5090, Windows (the build computer) | 0.7.0 | The benchmark runs. 517 frames/s paused, 179 frames/s at 60x. Release 0.6.1 gave 558 and 186. |
 | RTX 5070 Ti Laptop GPU, Windows, on its power adapter | 0.5.2 | Runs. 138 frames/s paused, 22 frames/s at 60x, 10 frames/s in Lesson Mode at 240x. |
 | The same laptop on a USB-C power supply of 100 W | 0.5.2 | Stops at startup with the default arguments. Runs with `-spinUpStepsPerFrame 1`, at 13 to 18 frames/s. |
 | RTX PRO 4000 Blackwell, Linux | 0.5.1 | Runs at 1920 x 1080, at about 15 frames/s with the simulation in progress. |
 
 ### Open tests
 
-1. Release 0.6.1 on the laptop, on its power adapter, with no arguments. The frame rate at 60x and in Lesson Mode at 240x shows whether the time budget of decision D44 works on a slower GPU.
-2. Release 0.6.1 on the laptop, on the 100 W supply, with no arguments. The spin-up must end, and the slow GPU notice must be on show.
-3. Release 0.6.1 on the Linux computer with the RTX PRO 4000 Blackwell GPU. No Linux player after release 0.5.1 has run on a Linux computer.
+1. Release 0.7.0 on the laptop, on its power adapter, with no arguments. The frame rate at 60x and in Lesson Mode at 240x shows whether the time budget of decision D44 works on a slower GPU.
+2. Release 0.7.0 on the laptop, on the 100 W supply, with no arguments. The spin-up must end, and the slow GPU notice must be on show.
+3. Release 0.7.0 on the Linux computer with the RTX PRO 4000 Blackwell GPU. No Linux player after release 0.5.1 has run on a Linux computer.
 4. The Wind Particles with trails in motion, by a person (decision D45).
 5. The Wind Nest in a standalone player. The benchmark turns the Wind Nest off.
+6. The Scenario `rhea-fire` in a standalone player, and on a GPU slower than the RTX 5090. The Scenario is run in the Unity Editor only.
+7. The Firebrands with Lesson Mode off at a time scale above 64, where the Step Scheduler skips firebrand updates (decision D55).
 
 ### Open work
 
@@ -55,11 +58,13 @@ The first four items are from the report of the tester of release 0.5.2.
 6. A place for the slow GPU notice that does not cover the Control Panel.
 7. A cheaper far level of detail for the Vegetation, if a slower GPU has a low frame rate with the Sim Clock paused. The laptop does not show that: it gives 101 frames/s with the Vegetation.
 8. A decision on the scheduled ignition of `south-canyon` at hour 0. A user who starts the Sim Clock with no ignition of their own sees a fire. The choices are a switch "Scenario ignition" and a Scenario with no scheduled ignition.
-9. The three PlayMode tests that send mouse clicks to the Game view fail when the Unity Editor does not have the focus. They are `MapMilestoneTests.Criterion03_Exchange_SwapButtonTabKeyAndInsetClick`, `MapMilestoneTests.Mouse_TwoClicksOfTheDistanceToolMakeAMeasurement`, and `ProbeMilestoneTests.Mouse_AClickWithTheProbeToolPlacesAProbe_AndAClickOnThePinSelectsIt`. The cause is an inference and is not proven.
+9. Five PlayMode tests that send mouse clicks, the mouse wheel, or keys to the Game view fail when the Unity Editor does not have the focus. They are `MapMilestoneTests.Criterion03_Exchange_SwapButtonTabKeyAndInsetClick`, `MapMilestoneTests.Mouse_TwoClicksOfTheDistanceToolMakeAMeasurement`, `ProbeMilestoneTests.Mouse_AClickWithTheProbeToolPlacesAProbe_AndAClickOnThePinSelectsIt`, `HelpPanelTests.HelpPanel_OpensFromTheToolBar_ShowsEachTopic_AndClosesTheControlPanel`, and `HelpPanelTests.ProbePanel_Closes_KeepsTheProbes_AndOpensAgain`. The cause is an inference and is not proven.
+10. `LessonMilestoneTests.Criterion03_Replay_OfTheActionLogGivesTheSameFire` failed once in the full run before release 0.7.0: the burned areas of the two runs differed by 0.14 percent against a limit of 0.1 percent. The test passed when its class ran again with no change to the code. The cause is not known.
+11. The benchmark of release 0.7.0 is 4 to 20 percent below release 0.6.1, with 491 frames/s against 616 for the Map View as the Main View at 60x. Each value is from one run. The cause is not examined.
 
 ## Scenario Library
 
-The project has one synthetic canyon and one real canyon. A library of Scenarios from several regions gives an instructor a choice of terrain, fuel, and weather, and gives a scored exercise a place with no fatality history.
+The project has one synthetic canyon, one real canyon, and one real fire on flat ground (`rhea-fire`). A library of Scenarios from several regions gives an instructor a choice of terrain, fuel, and weather, and gives a scored exercise a place with no fatality history.
 
 1. Each Scenario will come from USGS 3DEP elevation, LANDFIRE FBFM13 fuel, and NAIP imagery, through `tools/import_canyon.py`.
 2. Each Scenario will state its latitude, its longitude, its UTM zone, and the corners of its box in `scenario.json`. Decision D50 in `decisions.md` adds the UTM zone and the origin as the object `georeference`, and `south-canyon` has it.

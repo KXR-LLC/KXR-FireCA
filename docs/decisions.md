@@ -1446,3 +1446,5 @@ These runs are one case, with assumptions in the inputs, and are not a validatio
 - The effect of the limit of 32 firebrand updates on the count of Spot Fires at a high time scale is not measured.
 - The firebrand update runs 4 steps of 0.5 s (document 07). A Scenario with a `dtWind` that is not 2 s is not checked.
 - On `rhea-fire`, the Firebrands are not tested.
+
+**Addendum of 9 December 2026: release 0.7.0.** Release 0.7.0 holds the decisions D47 to D55. The benchmark of the Windows player at 2560 x 1440 on one RTX 5090, on `synthetic-canyon-01`: 517 frames/s paused from the Overview preset, 179 frames/s at 60x, 92 frames/s at 240x, 491 frames/s at 60x with the Map View as the Main View, and 36 frames/s in Lesson Mode at 240x. Each value is from one run, and each is 4 to 20 percent below release 0.6.1. The cause is not examined. The Linux player is not run on a Linux computer.

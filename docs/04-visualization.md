@@ -49,7 +49,7 @@ The Control Panel selects one Overlay or none. Each scalar Overlay uses the same
 | Rate of spread | Spread A, channel 1 | 0.001 to 5 m/s, logarithmic |
 | Flame length | Spread B, channel 3 | 0 to 20 m |
 | Arrival time | Arrival Time | One color map from the first ignition to the Sim Clock value, with a dark line where the fire was at each 6 hours (decision D48 in `decisions.md`) |
-| Surface wind | Surface Wind | 0 to 20 m/s, with direction arrows on a 128 m spacing. The length of an arrow rises with the speed, up to 12 m/s. The Overlay stays in view over the burn scar (decision D49 in `decisions.md`). |
+| Surface wind | Surface Wind | 0 to 20 m/s, with direction arrows on a 128 m spacing. The length of an arrow is in proportion to the speed, up to the full length at 8 m/s. The Overlay stays in view over the burn scar (decisions D49 and D55 in `decisions.md`). |
 | Air temperature | Elevation and Weather Model uniforms | `tempMinC` - 10 to `tempMaxC` + 5 |
 | Relative humidity | Elevation and Weather Model uniforms | 0 to 100 percent |
 | Insolation | Insolation | 0 to 1100 W/m2 |
@@ -97,7 +97,7 @@ Wind Particles are GPU particles that sample the Velocity texture of the Wind Gr
 1. Spawn particles at random positions over the Fire Grid area. With a Wind Nest, spawn 25 percent of the particles over the box of the Wind Nest.
 2. Spawn each particle at a height above the ground between 10 m and 400 m, with more particles near the ground.
 3. Move each particle with the Velocity sample at the position of the particle. Add the turbulence of decision D31 in `decisions.md`. Inside the box of the Wind Nest, use the Velocity of the Wind Nest (decision D32).
-4. Multiply the particle motion by `particleSpeedScale`, with a default of 30. The Sim Clock time scale must not change the particle speed.
+4. Multiply the particle motion by `particleSpeedScale`, with a default of 30. The Sim Clock time scale must not change the particle speed. On a Scenario with an extent above 8192 m, multiply the motion also by half the extent divided by 8192 m. With a Wind Grid cell above 32 m, spawn each particle between 0.5 and 1.5 Wind Grid cells above the ground (decision D54).
 5. Keep a trail of each particle: its positions at the last 16 sample times, with 0.1 s of real time between two samples.
 6. Draw each particle as a ribbon along its trail. The ribbon is opaque at the head and fades to nothing at the tail. The ribbon has a bright core and a dark edge, and uses a normal alpha blend.
 7. Color each ribbon by wind speed from 0 to 20 m/s: pale blue, white, yellow, orange. A switch colors the ribbon by the vertical wind in place of the speed: blue for sinking air, white for level flow, orange for rising air.
@@ -247,7 +247,7 @@ The Conditions tab has the readouts below.
 | Area burning | Hectares, from a GPU count of flaming cells |
 | Area burnt | Hectares, from a GPU count of ignited cells |
 | Burning Plants in view | Count of burning Plants that the Vegetation draws |
-| Firebrands in flight | Count after the newest firebrand update, and the count of skipped Firebrands when the Firebrand buffer was full |
+| Firebrands in flight | Count after the newest firebrand update, and the count of skipped Firebrands when the Firebrand buffer was full. The text is "off" with the Firebrands switch off. |
 | Spot Fires | Count since the Scenario load |
 
 The Performance tab has the readouts below.
