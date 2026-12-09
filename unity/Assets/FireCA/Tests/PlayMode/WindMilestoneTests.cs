@@ -13,8 +13,8 @@ namespace FireCA.Tests
     public sealed class WindMilestoneTests
     {
         const string DemoScenario = "synthetic-canyon-01";
-        const float Cell = GridSpec.FireCellSizeM;
-        const float WindCell = GridSpec.WindCellSizeM;
+        static float Cell => GridSpec.FireCellSizeM;
+        static float WindCell => GridSpec.WindCellSizeM;
         const int Block = GridSpec.BlockSize;
 
         FireCAApp _app;

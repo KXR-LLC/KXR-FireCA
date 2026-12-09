@@ -465,7 +465,7 @@ namespace FireCA
             GridSpec grid = _app.Scenario.Grid;
             _material.SetBuffer("_Brands", _brands);
             float extent = grid.ExtentM;
-            var bounds = new Bounds(new Vector3(extent * 0.5f, grid.WindBottomY + 2048f, extent * 0.5f), new Vector3(extent, 4096f, extent) * 1.2f);
+            var bounds = new Bounds(new Vector3(extent * 0.5f, grid.WindBottomY + 0.5f * GridSpec.WindCellsY * GridSpec.WindCellSizeM, extent * 0.5f), new Vector3(extent, GridSpec.WindCellsY * GridSpec.WindCellSizeM, extent) * 1.2f);
             var parameters = new RenderParams(_material)
             {
                 worldBounds = bounds,

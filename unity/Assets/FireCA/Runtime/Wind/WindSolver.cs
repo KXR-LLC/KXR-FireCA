@@ -35,7 +35,8 @@ namespace FireCA
         public float Theta0 = 300f;
         public float RhoCp = 1105f;
         public float Z0 = 0.5f;
-        public float ProfileCapM = 600f;
+        /// <remarks>600 m with a Wind Grid cell of 32 m. The cap stays above the sample height at a larger cell (decision D54).</remarks>
+        public float ProfileCapM = Mathf.Max(600f, 2f * GridSpec.WindCellSizeM);
         public float SpongeCells = 12f;
         public float SpongeTopCells = 16f;
         public float SpongeTimeS = 20f;
@@ -50,7 +51,8 @@ namespace FireCA
         public float SmokeLifeS = 3600f;
         public int PressureIterations = 30;
         public float SorOmega = 1.6f;
-        public float SampleHeightM = 48f;
+        /// <remarks>The center of the second cell above the ground: 48 m with a Wind Grid cell of 32 m.</remarks>
+        public float SampleHeightM = 1.5f * GridSpec.WindCellSizeM;
         public int SpinUpSteps = 300;
         /// <summary>The share of the MacCormack correction of the advection, from 0 to 1 (decision D31). 0 is the semi-Lagrangian advection.</summary>
         public float AdvectionSharpness = DefaultAdvectionSharpness;

@@ -23,7 +23,7 @@ namespace FireCA.Tests
     public sealed class ProbeMilestoneTests
     {
         const int N = 512;
-        const float Cell = GridSpec.FireCellSizeM;
+        static float Cell => GridSpec.FireCellSizeM;
 
         FireCAApp _app;
         Probes _probes;

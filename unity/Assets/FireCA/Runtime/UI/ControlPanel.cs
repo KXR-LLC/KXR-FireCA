@@ -436,6 +436,34 @@ namespace FireCA
         Label _clockReadout;
         UiSlider _timeScale, _orbitPeriod, _startDay, _startHour;
         Label _startNote;
+        Label _recordStatus;
+
+        /// <summary>The text of the Record group: the perimeters of the Record, and the scores after a comparison.</summary>
+        void RefreshRecord()
+        {
+            if (_recordStatus == null || _app == null) return;
+            FireRecord record = _app.FireRecord;
+            if (record == null)
+            {
+                _recordStatus.text = "This Scenario has no Record.";
+                return;
+            }
+            var text = new System.Text.StringBuilder();
+            if (_app.RecordScores.Count == 0)
+            {
+                text.Append("The Record holds the observed perimeters below. Run the fire past the time of a perimeter, then select the button.");
+                foreach (RecordData.Perimeter p in record.Data.perimeters)
+                    text.Append($"\n{p.name}, hour {p.hour:F1}");
+            }
+            else
+            {
+                foreach (RecordScore s in _app.RecordScores)
+                    text.Append($"{s.Name} (hour {s.Hour:F1}): observed {Units.Area(s.ObservedHa)}, model {Units.Area(s.ModelHa)}, " +
+                        $"both {Units.Area(s.BothHa)}, overlap {s.Sorensen:F2}\n");
+            }
+            if (!string.IsNullOrEmpty(record.Data.source)) text.Append($"\n\nSource: {record.Data.source}");
+            _recordStatus.text = text.ToString().Trim();
+        }
 
         /// <summary>A day of the year as a date: "Jul 6". The year has 365 days.</summary>
         public static string DayOfYearText(int dayOfYear) =>
@@ -485,6 +513,16 @@ namespace FireCA
             _scenarioStatus = UiStyle.Text_("", "fc-help");
             _scenarioStatus.name = "scenario-status";
             columns[0].Add(_scenarioStatus);
+
+            // The Record: the observed perimeters of a real fire (decision D54).
+            Group(columns[0], "Record");
+            var compare = new UiButton("Compare with the Record", () => { _app.CompareWithRecord(); RefreshRecord(); }) { name = "record-compare" };
+            UiTip.Set(compare, "Compares the area that the model burned with each observed perimeter of the Record, at the time of the perimeter. " +
+                "The overlap is 1 for the same area in the same place, and 0 for no shared area.");
+            columns[0].Add(compare);
+            _recordStatus = UiStyle.Text_("", "fc-help");
+            _recordStatus.name = "record-status";
+            columns[0].Add(_recordStatus);
 
             // Ignition
             Group(columns[0], "Ignition");
@@ -844,6 +882,7 @@ namespace FireCA
                 Slider(columns[2], "Map Overlay opacity", "map-overlay-opacity", 0f, 1f, _map.MapOverlayOpacity, Percent01, v => _map.MapOverlayOpacity = v);
                 Switch(columns[2], "Contour lines", "map-contours", _map.ContoursVisible, on => _map.ContoursVisible = on);
                 Switch(columns[2], "Ghost Run outlines", "map-ghost", _map.GhostVisible, on => _map.GhostVisible = on);
+                Switch(columns[2], "Record perimeters", "map-record", _map.RecordVisible, on => _map.RecordVisible = on);
                 Switch(columns[2], "Surface wind arrows", "map-wind-arrows", _map.WindArrowsVisible, on => _map.WindArrowsVisible = on);
                 Switch(columns[2], "Scale bar, north arrow, pointer readout", "map-furniture-switch", _map.FurnitureVisible, on => { _map.FurnitureVisible = on; RefreshView(); });
             }
@@ -1195,6 +1234,7 @@ namespace FireCA
         {
             if (_app == null || _scenarioStatus == null) return;
             RefreshTime();
+            RefreshRecord();
             if (_app.LastError != null)
             {
                 _scenarioStatus.text = _app.LastError;

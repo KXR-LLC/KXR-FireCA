@@ -68,6 +68,7 @@ namespace FireCA
             { "map-overlay-opacity", "How much the Map Overlay covers the map." },
             { "map-contours", "Lines of equal elevation on the Map View." },
             { "map-ghost", "The dashed outlines of the Ghost Runs on the Map View. A Ghost Run is a past run that you kept at the restore of a Snapshot." },
+            { "map-record", "The observed perimeters of the Record on the Map View, as black lines with a white edge. A perimeter with a time after the Sim Clock time has dashes. Only a Scenario of a real fire has a Record." },
             { "map-wind-arrows", "Arrows of the Surface Wind on the Map View. A longer arrow is a faster wind." },
             { "map-furniture-switch", "The scale bar, the north arrow, the wedge of the camera, and the readout of the place under the pointer." },
         };

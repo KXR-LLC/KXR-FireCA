@@ -19,13 +19,15 @@ The Fire Grid and the Wind Grid cover the same ground area. One Wind Grid column
 | Extent | 8192 m x 8192 m | 8192 m x 4096 m x 8192 m |
 | Cell total | 16,777,216 | 8,388,608 |
 
-The requirements below define the grid mapping.
+The table gives the sizes for a Fire Grid cell of 2 m. A Scenario can set a Fire Grid cell of 2, 4, 8, 16, or 32 m with `cellSizeM` (decision D54 in `decisions.md`). The Wind Grid cell is 16 times the Fire Grid cell. A Scenario with 2048 cells of 32 m covers 65.5 km.
+
+The requirements below define the grid mapping. `c` is the Fire Grid cell size.
 
 1. The Scenario loader must accept a Fire Grid size of 512, 1024, 2048, or 4096 cells per side.
 2. The Wind Grid must have one sixteenth of the Fire Grid cell count on X and on Z.
 3. The Wind Grid must have 128 cells on Y for every Fire Grid size.
-4. Fire Grid cell (i, j) must cover world X from `i * 2` to `(i + 1) * 2` and world Z from `j * 2` to `(j + 1) * 2`.
-5. The bottom face of the Wind Grid must sit at world Y equal to the lowest elevation in the Scenario, rounded down to a multiple of 32 m.
+4. Fire Grid cell (i, j) must cover world X from `i * c` to `(i + 1) * c` and world Z from `j * c` to `(j + 1) * c`.
+5. The bottom face of the Wind Grid must sit at world Y equal to the lowest elevation in the Scenario, rounded down to a multiple of the Wind Grid cell size.
 6. Every compute shader must read the grid sizes from uniforms. A compute shader must not contain a grid size as a literal.
 
 The small Fire Grid sizes exist for tests. The 4096 size is the demo size.
@@ -179,7 +181,7 @@ The example below is normative for field names, types, and units.
 | Field | Meaning |
 |---|---|
 | `gridSize` | Fire Grid cells per side |
-| `cellSizeM` | Fire Grid cell size. The value must be 2.0. |
+| `cellSizeM` | Fire Grid cell size, m. The value must be 2, 4, 8, 16, or 32. The Wind Grid cell is 16 times this value (decision D54 in `decisions.md`). |
 | `latitudeDeg`, `dayOfYear` | Inputs to the sun position |
 | `startSolarHour` | Local solar time at Sim Clock zero, in hours from 0 to 24 |
 | `georeference` | Optional. The place of the Scenario on the Earth: `utmZone` (1 to 60), `northernHemisphere`, `originEastingM` and `originNorthingM` (the UTM coordinate of the corner at X = 0 and Z = 0), and `datum`. The pointer readout of the Map View gives latitude and longitude from it (decision D50 in `decisions.md`). |
@@ -188,17 +190,38 @@ The example below is normative for field names, types, and units.
 | `lapseRateCPerKm` | Decrease of air temperature with elevation |
 | `stabilityKPerM` | Increase of background potential temperature with height |
 | `wind[]` | Background wind at 6.1 m above flat ground. `hour` is hours from Sim Clock zero. The Weather Model interpolates between entries. |
+| `weather.observations[]` | Optional. The observed air temperature (`tempC`) and humidity (`rhPct`) at `referenceElevationM`. `hour` is hours from Sim Clock zero. With one entry or more, the Weather Model uses these values in place of the daily curve (decision D54). |
 | `moisture` | Initial fuel moisture values, in percent |
 | `ignitions[]` | Ignition circles. `hour` is hours from Sim Clock zero. `xM` and `zM` are world coordinates. |
 | `resources` | Optional. The count of each Resource type, and the first drop time and the turnaround time of each aircraft type, in minutes (`07-suppression-spotting.md`, "Scenario fields"). A Scenario with no `resources` object has the values of the example. The app has at most 16 Resources. |
+| `recordFile` | Optional. The file name of the Record: the observed perimeters of a real fire (decision D54). The section "Record file" gives the format. |
 | `groundImageFile` | Optional. The file name of the Ground Image, a JPEG or PNG color image of the ground (`decisions.md`, decision D29). The example above has no Ground Image. |
+
+### Record file
+
+The Record file is a JSON file in the Scenario folder. The Map View draws each perimeter, and the button "Compare with the Record" compares the model with each perimeter.
+
+```json
+{
+  "source": "GeoMAC historic fire perimeters 2018",
+  "perimeters": [
+    { "name": "13 April 2018, 10:00 UTC", "hour": 16.5, "areaHa": 51136,
+      "rings": [ { "xz": [13000.0, 15000.0, 14000.0, 15000.0, 14000.0, 16000.0] } ] }
+  ]
+}
+```
+
+1. `hour` is hours from Sim Clock zero.
+2. `xz` holds the points of one closed ring as x0, z0, x1, z1, and so on, in meters from the southwest corner of the Scenario.
+3. A perimeter can have several rings. A cell is inside the perimeter when it is inside an odd count of rings, so a ring inside another ring is a hole.
+4. `areaHa` is the area that the source states. The app does not use the value in a computation.
 
 ### Validation
 
 The Scenario loader must run every check below before the simulation starts. If a check fails, the Scenario loader must stop the load and show the name of the failed check in the Control Panel.
 
 1. `gridSize` is 512, 1024, 2048, or 4096.
-2. `cellSizeM` is 2.0.
+2. `cellSizeM` is 2, 4, 8, 16, or 32.
 3. The size of `elevation.r32` in bytes equals `gridSize * gridSize * 4`.
 4. Every elevation value is finite and is between -500 and 9000.
 5. The elevation range (maximum minus minimum) is less than 3000 m.

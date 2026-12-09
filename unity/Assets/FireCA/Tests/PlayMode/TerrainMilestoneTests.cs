@@ -97,7 +97,7 @@ namespace FireCA.Tests
             var cases = new (ScenarioCheck check, string folder)[]
             {
                 (ScenarioCheck.GridSize, WriteScenario("c01", d => d.gridSize = 1000)),
-                (ScenarioCheck.CellSize, WriteScenario("c02", d => d.cellSizeM = 4f)),
+                (ScenarioCheck.CellSize, WriteScenario("c02", d => d.cellSizeM = 3f)),
                 (ScenarioCheck.ElevationFileSize, WriteScenario("c03", null, e => new float[e.Length / 2])),
                 (ScenarioCheck.ElevationValues, WriteScenario("c04", null, e => { e[9] = float.NaN; return e; })),
                 (ScenarioCheck.ElevationRange, WriteScenario("c05", null, e => { e[0] = 100f; e[1] = 3200f; return e; })),
@@ -143,7 +143,7 @@ namespace FireCA.Tests
             GridSpec grid = s.Grid;
             int n = grid.FireCells;
             float[] e = s.Elevation;
-            const float cell = GridSpec.FireCellSizeM;
+            float cell = GridSpec.FireCellSizeM;
 
             // Slope: central differences, one-sided on the grid edge.
             Vector2[] slope = Readback<Vector2>(_app.Registry.Get(SimTextures.Slope), TextureFormat.RGFloat);

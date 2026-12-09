@@ -20,7 +20,7 @@ namespace FireCA.Tests
     public sealed class ResourceMilestoneTests
     {
         const int N = 512;
-        const float Cell = GridSpec.FireCellSizeM;
+        static float Cell => GridSpec.FireCellSizeM;
 
         FireCAApp _app;
         Suppression _suppression;

@@ -73,6 +73,8 @@ namespace FireCA
         /// <summary>The rate of spread at a share of the color scale of the fire perimeter, m/s.</summary>
         public static float EdgeRateAt(float share) => EdgeRateMinMps * Mathf.Pow(EdgeRateMaxMps / EdgeRateMinMps, share);
         static readonly int MapGhostColorId = Shader.PropertyToID("_MapGhostColor");
+        static readonly int MapRecordId = Shader.PropertyToID("_MapRecord");
+        static readonly int MapRecordOnId = Shader.PropertyToID("_MapRecordOn");
         static readonly int[] GhostIds = { Shader.PropertyToID("_MapGhost0"), Shader.PropertyToID("_MapGhost1"), Shader.PropertyToID("_MapGhost2") };
         Snapshots _snapshots;
 
@@ -112,6 +114,8 @@ namespace FireCA
         public bool ContoursVisible { get; set; } = true;
         /// <summary>Layer 8: the Ghost Run. Milestone M12 builds the layer.</summary>
         public bool GhostVisible { get; set; } = true;
+        /// <summary>The perimeters of the Record (decision D54). The layer shows only for a Scenario with a Record.</summary>
+        public bool RecordVisible { get; set; } = true;
         /// <summary>Layer 10: the arrows of the Surface Wind.</summary>
         public bool WindArrowsVisible { get; set; } = true;
         /// <summary>Layer 12: the north arrow, the scale bar, the coordinate readout, and the footprint of the 3D camera.</summary>
@@ -338,7 +342,7 @@ namespace FireCA
         {
             float ratio = metersPerPixel / Mathf.Max(WholeMetersPerPixel, 1e-3f);
             // The spacing does not fall under the spacing on the screen at the default zoom.
-            return Mathf.Max(GridSpec.WindCellSizeM, ArrowSpacingM * Mathf.Pow(2f, Mathf.Ceil(Mathf.Log(ratio, 2f) - 0.01f)));
+            return Mathf.Max(GridSpec.WindCellSizeM, ArrowSpacingM * GridSpec.CellScale * Mathf.Pow(2f, Mathf.Ceil(Mathf.Log(ratio, 2f) - 0.01f)));
         }
 
         /// <summary>Draws the Map View into a texture, with a center (world X, Z) and a zoom (meters per pixel).</summary>
@@ -371,6 +375,10 @@ namespace FireCA
                 ghostOn[k] = on ? 1f : 0f;
             }
             mapMaterial.SetVector(MapGhostOnId, ghostOn);
+            FireRecord record = _app != null ? _app.FireRecord : null;
+            bool recordOn = RecordVisible && record != null && record.Texture != null;
+            mapMaterial.SetTexture(MapRecordId, recordOn ? (Texture)record.Texture : Texture2D.blackTexture);
+            mapMaterial.SetFloat(MapRecordOnId, recordOn ? 1f : 0f);
             mapMaterial.SetColor(MapGhostColorId, UiStyle.DimText.linear);
 
             RenderTexture before = RenderTexture.active;

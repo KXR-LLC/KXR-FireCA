@@ -13,7 +13,7 @@ namespace FireCA.Tests
     public sealed class WeatherMilestoneTests
     {
         const string DemoScenario = "synthetic-canyon-01";
-        const float Cell = GridSpec.FireCellSizeM;
+        static float Cell => GridSpec.FireCellSizeM;
 
         FireCAApp _app;
 

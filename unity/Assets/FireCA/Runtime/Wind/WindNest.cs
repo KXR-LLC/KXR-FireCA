@@ -121,6 +121,11 @@ namespace FireCA
         public const float DefaultCellSizeM = 12f;
         public const float MinCellSizeM = 8f;
         public const float MaxCellSizeM = 16f;
+        /// <summary>
+        /// False for a Scenario with a Fire Grid cell above 8 m: a Wind Nest cell must cover 2 Fire Grid cells or more,
+        /// and the largest Wind Nest cell is 16 m (docs/decisions.md, decision D54).
+        /// </summary>
+        public static bool Available => 2f * GridSpec.FireCellSizeM <= MaxCellSizeM;
         /// <summary>Relaxation time at the outer face of the Wind Nest, s.</summary>
         public const float SpongeTimeS = 6f;
 

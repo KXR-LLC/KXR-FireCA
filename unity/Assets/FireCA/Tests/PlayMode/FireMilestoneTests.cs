@@ -17,7 +17,7 @@ namespace FireCA.Tests
     public sealed class FireMilestoneTests
     {
         const int N = 512;
-        const float Cell = GridSpec.FireCellSizeM;
+        static float Cell => GridSpec.FireCellSizeM;
         const float M1 = 0.08f, M10 = 0.08f, M100 = 0.08f, MLive = 1.0f;
 
         FireCAApp _app;

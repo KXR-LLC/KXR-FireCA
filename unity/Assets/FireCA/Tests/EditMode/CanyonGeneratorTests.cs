@@ -13,7 +13,7 @@ namespace FireCA.Tests
     /// </summary>
     public sealed class CanyonGeneratorTests
     {
-        const float Cell = GridSpec.FireCellSizeM;
+        static float Cell => GridSpec.FireCellSizeM;
 
         static CanyonGeneratorSettings _settings;
         static CanyonResult _canyon;

@@ -149,7 +149,7 @@ namespace FireCA
 
         bool PlaceWindNestNoLog(Vector2 centerXZ, float cellSizeM)
         {
-            if (!WindNestEnabled || Nest == null || Wind == null || !Wind.Enabled || !Wind.SpunUp) return false;
+            if (!WindNestEnabled || !WindNest.Available || Nest == null || Wind == null || !Wind.Enabled || !Wind.SpunUp) return false;
             Nest.Place(centerXZ, cellSizeM);
             return true;
         }
@@ -157,7 +157,7 @@ namespace FireCA
         // The Wind Nest goes around the first ignition.
         void PlaceWindNestAtIgnition()
         {
-            if (WindNestEnabled && Nest != null && !Nest.Active && Spread != null && Spread.LastIgnitionXZ.HasValue)
+            if (WindNestEnabled && WindNest.Available && Nest != null && !Nest.Active && Spread != null && Spread.LastIgnitionXZ.HasValue)
                 PlaceWindNestNoLog(Spread.LastIgnitionXZ.Value, _windNestCellSizeM);
         }
 
@@ -598,6 +598,25 @@ namespace FireCA
         }
         bool _nightDarkening = true;
 
+        /// <summary>The Record of the Scenario: the observed perimeters of a real fire. Null for a Scenario with no Record.</summary>
+        public FireRecord FireRecord { get; private set; }
+        /// <summary>The newest comparison of the model with the Record. CompareWithRecord fills the list.</summary>
+        public IReadOnlyList<RecordScore> RecordScores { get; private set; } = new List<RecordScore>();
+
+        /// <summary>
+        /// Compares the Arrival Time of the model with each perimeter of the Record up to the Sim Clock time. The call
+        /// waits for a readback of the Arrival Time.
+        /// </summary>
+        public IReadOnlyList<RecordScore> CompareWithRecord()
+        {
+            if (FireRecord == null || Registry == null) return RecordScores;
+            var request = AsyncGPUReadback.Request(Registry.Get(SimTextures.ArrivalTime));
+            request.WaitForCompletion();
+            if (request.hasError) return RecordScores;
+            RecordScores = FireRecord.Compare(request.GetData<float>().ToArray(), Clock.Seconds);
+            return RecordScores;
+        }
+
         /// <summary>Reloads the current Scenario and sets the Sim Clock to zero.</summary>
         public bool ResetScenario()
         {
@@ -628,6 +647,8 @@ namespace FireCA
         public bool LoadScenarioFiles(ScenarioFiles files, Stopwatch watch = null)
         {
             watch ??= Stopwatch.StartNew();
+            // Every part reads the cell size of the loaded Scenario from GridSpec (decision D54).
+            GridSpec.SetFireCellSize(files.Grid.CellSizeM);
             ApplyStart(files);
             Spread?.Dispose();
             Spread = null;
@@ -689,6 +710,10 @@ namespace FireCA
             request.WaitForCompletion();
             GroundHeight = request.hasError ? null : request.GetData<float>().ToArray();
 
+            FireRecord?.Dispose();
+            FireRecord = files.Record != null ? new FireRecord(files.Record, files.Grid.FireCells, files.Grid.CellSizeM) : null;
+            RecordScores = new List<RecordScore>();
+
             Scenario = files;
             Terrain.Build(files, terrainMaterial, transform);
             Overlays.Bind(Registry);
@@ -749,7 +774,7 @@ namespace FireCA
             hit = default;
             if (Scenario == null) return false;
             float extent = Scenario.Grid.ExtentM;
-            const float step = 2f;
+            float step = GridSpec.FireCellSizeM;
             float maxDistance = extent * 4f;
             bool wasAbove = false;
             float previous = 0f;

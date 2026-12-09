@@ -19,7 +19,7 @@ namespace FireCA.Tests
     public sealed class FireDisplayTests
     {
         const int N = 512;
-        const float Cell = GridSpec.FireCellSizeM;
+        static float Cell => GridSpec.FireCellSizeM;
         const byte Rock = 99;
 
         FireCAApp _app;

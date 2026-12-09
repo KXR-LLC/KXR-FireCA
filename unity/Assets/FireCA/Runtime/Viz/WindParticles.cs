@@ -51,6 +51,9 @@ namespace FireCA
         /// <summary>The vertical wind with the full color in the Vertical mode, m/s.</summary>
         public float VerticalRangeMps = 3f;
 
+        /// <summary>The multiplier on the particle speed: 1 up to an extent of 8192 m, and half the extent divided by 8192 m above.</summary>
+        public static float ScenarioScale(float extentM) => Mathf.Max(1f, 0.5f * extentM / 8192f);
+
         public void SetSize(float meters) => SizeM = Mathf.Clamp(meters, 0f, MaxSizeM);
 
         /// <summary>The GPU memory of the particle buffer and the trail buffer, bytes.</summary>
@@ -163,10 +166,15 @@ namespace FireCA
             cs.SetInt("_RecordTrail", record ? 1 : 0);
             cs.SetFloat("_NestShare", NestShare);
             cs.SetBuffer(_kernel, "_Trail", _trail);
-            cs.SetFloat("_SpeedScale", ParticleSpeedScale);
+            // The speed is sized for a Scenario of 8192 m. A larger Scenario scales it, so a trail has a length on the
+            // screen (docs/decisions.md, decision D54). With a Wind Grid cell above 32 m, the particles fly from the
+            // center of the first cell to the center of the second cell, where the wind sample is not mixed with the ground.
+            float scenarioScale = ScenarioScale(grid.ExtentM);
+            bool largeCell = GridSpec.WindCellSizeM > 32f;
+            cs.SetFloat("_SpeedScale", ParticleSpeedScale * scenarioScale);
             cs.SetFloat("_LifeS", LifeS);
-            cs.SetFloat("_MinHeightM", MinHeightM);
-            cs.SetFloat("_MaxHeightM", MaxHeightM);
+            cs.SetFloat("_MinHeightM", largeCell ? 0.5f * GridSpec.WindCellSizeM : MinHeightM);
+            cs.SetFloat("_MaxHeightM", largeCell ? 1.5f * GridSpec.WindCellSizeM : MaxHeightM);
             cs.SetInt("_Seed", (int)(++_frame * 747796405u));
             cs.SetFloat("_TurbulenceGain", _app.TurbulenceGain);
             cs.SetFloat("_TurbulenceTime", Time.unscaledTime);
@@ -204,7 +212,7 @@ namespace FireCA
             _material.SetInt("_ColorMode", (int)Color);
             _material.SetFloat("_VerticalRange", VerticalRangeMps);
             float extent = grid.ExtentM;
-            var bounds = new Bounds(new Vector3(extent * 0.5f, grid.WindBottomY + 2048f, extent * 0.5f), new Vector3(extent, 4096f, extent) * 1.2f);
+            var bounds = new Bounds(new Vector3(extent * 0.5f, grid.WindBottomY + 0.5f * GridSpec.WindCellsY * GridSpec.WindCellSizeM, extent * 0.5f), new Vector3(extent, GridSpec.WindCellsY * GridSpec.WindCellSizeM, extent) * 1.2f);
             var parameters = new RenderParams(_material)
             {
                 worldBounds = bounds,

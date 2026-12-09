@@ -152,7 +152,7 @@ The "Map" group on the Display tab of the Control Panel has the controls below.
 
 - The Map Overlay list selects the data layer of the map. The Map Overlay is independent of the Overlay of the 3D view.
 - The Map Overlay opacity sets the strength of the data layer.
-- Four switches show and hide the contour lines, the Ghost Run outlines, the Surface Wind arrows, and the map furniture. The switch of the map furniture has the label "Scale bar, north arrow, pointer readout".
+- Five switches show and hide the contour lines, the Ghost Run outlines, the Record perimeters, the Surface Wind arrows, and the map furniture. The switch of the map furniture has the label "Scale bar, north arrow, pointer readout".
 
 While the Map View is the Main View, the legend at the bottom left has the part "MAP SYMBOLS". The part shows the fire perimeter, the flaming cells, and the burned cells. In Lesson Mode it also shows the Spot Fire symbol, the Fireline, the Fireline that the fire crossed, the retardant, and the water.
 
@@ -167,10 +167,24 @@ A Scenario is one piece of terrain with its fuel, its weather, and its start tim
 - The sliders "Start date" and "Start time (solar)" set the day and the hour at which a run starts. The date sets the height of the sun and the length of the day. A change takes effect at the next Reset.
 - The "Start demo run" button and the F5 key start and stop a demo run that needs no input.
 
+## Scenario of a real fire
+
+The Scenario `rhea-fire` is the Rhea Fire in Oklahoma, from 12 April 2018. Its box is 65.5 km wide, and one cell of the fire is 32 m. Its wind, its air temperature, and its humidity are the observed values of each hour. The fire starts at the observed origin when the Sim Clock starts.
+
+A Scenario of a real fire has a Record: the observed perimeters of the fire, each with its time.
+
+- The Map View draws each perimeter of the Record as a black line with a white edge. A perimeter with a time after the Sim Clock time has dashes. The switch "Record perimeters" in the "Map" group of the Display tab hides the lines.
+- The "Record" group on the Tools tab lists the perimeters and their times.
+- Run the fire past the time of a perimeter, then select "Compare with the Record". For each perimeter, the text gives the observed area, the area that the model burned at that time, the area that both hold, and the overlap. An overlap of 1 is the same area in the same place. An overlap of 0 is no shared area.
+
+A time scale of 1000x runs 40 hours of the Rhea Fire in about 150 seconds on a fast GPU.
+
+**Note:** A Scenario with a cell above 8 m has no Wind Nest. One road cell is 32 m wide and stops the fire of the model.
+
 ## Ignition
 
 1. Select the Ignite toggle of the Tool Bar, or the "Ignite tool" switch on the Tools tab.
-2. Click the terrain in either view. The cells within 6 m of the click ignite.
+2. Click the terrain in either view. The cells within 6 m of the click ignite. In a Scenario with a cell above 8 m, the distance is three quarters of a cell.
 3. Select the toggle again to stop the tool.
 
 The "Clear Fire" button on the Tools tab removes the fire and the smoke. The button does not remove the Firelines, the retardant, or the water.
@@ -571,4 +585,5 @@ The simulation is a teaching tool. Do not use it to plan a real operation.
 - Retardant and water act only as fuel moisture. A Drop does not cool a cell that already burns.
 - The use of the flame length limits of 1.2 m and 2.4 m as hold limits of a Fireline is a modeling choice.
 - The tool does not show harm to people. An overrun Resource only stops work.
-- The weather is one daily cycle from the Scenario values. The model has no fronts, no rain, and no change of the background wind with time, unless you change the sliders.
+- The run of `rhea-fire` is one case with assumptions in its inputs. The model head is slower than the real head on the first day, and the model flanks are wider. The result is not a validation of the model.
+- The weather is one daily cycle from the Scenario values. A Scenario of a real fire has the observed values of each hour in place of the daily cycle. The model has no fronts, no rain, and no change of the background wind with time, unless you change the sliders.

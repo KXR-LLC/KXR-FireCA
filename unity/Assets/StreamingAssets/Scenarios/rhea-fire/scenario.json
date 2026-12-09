@@ -1,0 +1,535 @@
+{
+  "name": "rhea-fire",
+  "gridSize": 2048,
+  "cellSizeM": 32.0,
+  "elevationFile": "elevation.r32",
+  "fuelFile": "fuel.png",
+  "latitudeDeg": 36.0036,
+  "dayOfYear": 102,
+  "startSolarHour": 10.89,
+  "weather": {
+    "tempMaxC": 36.7,
+    "tempMinC": 0.4,
+    "rhMinPct": 4.3,
+    "referenceElevationM": 626.0,
+    "lapseRateCPerKm": 6.5,
+    "stabilityKPerM": 0.003,
+    "wind": [
+      {
+        "hour": 0.0,
+        "speedMps": 7.11,
+        "fromDeg": 200.1
+      },
+      {
+        "hour": 1.0,
+        "speedMps": 7.43,
+        "fromDeg": 212.1
+      },
+      {
+        "hour": 2.0,
+        "speedMps": 9.84,
+        "fromDeg": 209.3
+      },
+      {
+        "hour": 3.0,
+        "speedMps": 11.87,
+        "fromDeg": 217.7
+      },
+      {
+        "hour": 4.0,
+        "speedMps": 11.24,
+        "fromDeg": 219.2
+      },
+      {
+        "hour": 5.0,
+        "speedMps": 10.24,
+        "fromDeg": 208.8
+      },
+      {
+        "hour": 6.0,
+        "speedMps": 9.12,
+        "fromDeg": 202.1
+      },
+      {
+        "hour": 7.0,
+        "speedMps": 7.85,
+        "fromDeg": 191.9
+      },
+      {
+        "hour": 8.0,
+        "speedMps": 7.41,
+        "fromDeg": 174.9
+      },
+      {
+        "hour": 9.0,
+        "speedMps": 7.24,
+        "fromDeg": 165.2
+      },
+      {
+        "hour": 10.0,
+        "speedMps": 8.51,
+        "fromDeg": 167.8
+      },
+      {
+        "hour": 11.0,
+        "speedMps": 9.0,
+        "fromDeg": 168.3
+      },
+      {
+        "hour": 12.0,
+        "speedMps": 8.69,
+        "fromDeg": 172.2
+      },
+      {
+        "hour": 13.0,
+        "speedMps": 9.25,
+        "fromDeg": 175.3
+      },
+      {
+        "hour": 14.0,
+        "speedMps": 9.89,
+        "fromDeg": 178.0
+      },
+      {
+        "hour": 15.0,
+        "speedMps": 9.65,
+        "fromDeg": 183.0
+      },
+      {
+        "hour": 16.0,
+        "speedMps": 8.73,
+        "fromDeg": 185.2
+      },
+      {
+        "hour": 17.0,
+        "speedMps": 7.75,
+        "fromDeg": 185.0
+      },
+      {
+        "hour": 18.0,
+        "speedMps": 6.97,
+        "fromDeg": 193.1
+      },
+      {
+        "hour": 19.0,
+        "speedMps": 6.33,
+        "fromDeg": 207.6
+      },
+      {
+        "hour": 20.0,
+        "speedMps": 6.15,
+        "fromDeg": 240.2
+      },
+      {
+        "hour": 21.0,
+        "speedMps": 6.99,
+        "fromDeg": 263.8
+      },
+      {
+        "hour": 22.0,
+        "speedMps": 7.65,
+        "fromDeg": 264.3
+      },
+      {
+        "hour": 23.0,
+        "speedMps": 7.95,
+        "fromDeg": 267.6
+      },
+      {
+        "hour": 24.0,
+        "speedMps": 8.44,
+        "fromDeg": 258.9
+      },
+      {
+        "hour": 25.0,
+        "speedMps": 9.14,
+        "fromDeg": 255.7
+      },
+      {
+        "hour": 26.0,
+        "speedMps": 9.66,
+        "fromDeg": 261.5
+      },
+      {
+        "hour": 27.0,
+        "speedMps": 10.76,
+        "fromDeg": 266.1
+      },
+      {
+        "hour": 28.0,
+        "speedMps": 10.56,
+        "fromDeg": 278.0
+      },
+      {
+        "hour": 29.0,
+        "speedMps": 9.3,
+        "fromDeg": 297.6
+      },
+      {
+        "hour": 30.0,
+        "speedMps": 9.51,
+        "fromDeg": 303.2
+      },
+      {
+        "hour": 31.0,
+        "speedMps": 10.33,
+        "fromDeg": 303.3
+      },
+      {
+        "hour": 32.0,
+        "speedMps": 10.64,
+        "fromDeg": 305.0
+      },
+      {
+        "hour": 33.0,
+        "speedMps": 11.31,
+        "fromDeg": 305.6
+      },
+      {
+        "hour": 34.0,
+        "speedMps": 11.07,
+        "fromDeg": 308.2
+      },
+      {
+        "hour": 35.0,
+        "speedMps": 10.98,
+        "fromDeg": 313.0
+      },
+      {
+        "hour": 36.0,
+        "speedMps": 9.54,
+        "fromDeg": 316.2
+      },
+      {
+        "hour": 37.0,
+        "speedMps": 11.51,
+        "fromDeg": 316.0
+      },
+      {
+        "hour": 38.0,
+        "speedMps": 11.95,
+        "fromDeg": 315.6
+      },
+      {
+        "hour": 39.0,
+        "speedMps": 11.62,
+        "fromDeg": 315.5
+      },
+      {
+        "hour": 40.0,
+        "speedMps": 10.47,
+        "fromDeg": 313.1
+      },
+      {
+        "hour": 41.0,
+        "speedMps": 10.58,
+        "fromDeg": 313.5
+      },
+      {
+        "hour": 42.0,
+        "speedMps": 11.97,
+        "fromDeg": 315.2
+      },
+      {
+        "hour": 43.0,
+        "speedMps": 11.74,
+        "fromDeg": 315.1
+      },
+      {
+        "hour": 44.0,
+        "speedMps": 11.94,
+        "fromDeg": 318.0
+      },
+      {
+        "hour": 45.0,
+        "speedMps": 12.84,
+        "fromDeg": 319.8
+      },
+      {
+        "hour": 46.0,
+        "speedMps": 11.99,
+        "fromDeg": 317.3
+      },
+      {
+        "hour": 47.0,
+        "speedMps": 11.56,
+        "fromDeg": 314.6
+      },
+      {
+        "hour": 48.0,
+        "speedMps": 12.13,
+        "fromDeg": 317.7
+      }
+    ],
+    "observations": [
+      {
+        "hour": 0.0,
+        "tempC": 30.4,
+        "rhPct": 20.2
+      },
+      {
+        "hour": 1.0,
+        "tempC": 33.3,
+        "rhPct": 13.9
+      },
+      {
+        "hour": 2.0,
+        "tempC": 35.6,
+        "rhPct": 8.5
+      },
+      {
+        "hour": 3.0,
+        "tempC": 36.6,
+        "rhPct": 5.2
+      },
+      {
+        "hour": 4.0,
+        "tempC": 36.7,
+        "rhPct": 4.3
+      },
+      {
+        "hour": 5.0,
+        "tempC": 36.1,
+        "rhPct": 4.5
+      },
+      {
+        "hour": 6.0,
+        "tempC": 35.1,
+        "rhPct": 5.1
+      },
+      {
+        "hour": 7.0,
+        "tempC": 32.2,
+        "rhPct": 11.9
+      },
+      {
+        "hour": 8.0,
+        "tempC": 28.8,
+        "rhPct": 17.2
+      },
+      {
+        "hour": 9.0,
+        "tempC": 26.7,
+        "rhPct": 22.6
+      },
+      {
+        "hour": 10.0,
+        "tempC": 25.6,
+        "rhPct": 28.9
+      },
+      {
+        "hour": 11.0,
+        "tempC": 24.8,
+        "rhPct": 33.6
+      },
+      {
+        "hour": 12.0,
+        "tempC": 24.0,
+        "rhPct": 38.3
+      },
+      {
+        "hour": 13.0,
+        "tempC": 23.4,
+        "rhPct": 42.2
+      },
+      {
+        "hour": 14.0,
+        "tempC": 23.0,
+        "rhPct": 44.5
+      },
+      {
+        "hour": 15.0,
+        "tempC": 22.9,
+        "rhPct": 43.4
+      },
+      {
+        "hour": 16.0,
+        "tempC": 22.9,
+        "rhPct": 42.1
+      },
+      {
+        "hour": 17.0,
+        "tempC": 22.4,
+        "rhPct": 45.8
+      },
+      {
+        "hour": 18.0,
+        "tempC": 21.5,
+        "rhPct": 48.3
+      },
+      {
+        "hour": 19.0,
+        "tempC": 20.8,
+        "rhPct": 47.1
+      },
+      {
+        "hour": 20.0,
+        "tempC": 20.0,
+        "rhPct": 41.5
+      },
+      {
+        "hour": 21.0,
+        "tempC": 20.0,
+        "rhPct": 29.8
+      },
+      {
+        "hour": 22.0,
+        "tempC": 21.4,
+        "rhPct": 21.8
+      },
+      {
+        "hour": 23.0,
+        "tempC": 23.0,
+        "rhPct": 17.6
+      },
+      {
+        "hour": 24.0,
+        "tempC": 23.0,
+        "rhPct": 16.2
+      },
+      {
+        "hour": 25.0,
+        "tempC": 23.2,
+        "rhPct": 15.0
+      },
+      {
+        "hour": 26.0,
+        "tempC": 23.2,
+        "rhPct": 14.6
+      },
+      {
+        "hour": 27.0,
+        "tempC": 21.5,
+        "rhPct": 18.0
+      },
+      {
+        "hour": 28.0,
+        "tempC": 19.0,
+        "rhPct": 26.3
+      },
+      {
+        "hour": 29.0,
+        "tempC": 16.9,
+        "rhPct": 33.5
+      },
+      {
+        "hour": 30.0,
+        "tempC": 15.2,
+        "rhPct": 36.5
+      },
+      {
+        "hour": 31.0,
+        "tempC": 12.7,
+        "rhPct": 39.9
+      },
+      {
+        "hour": 32.0,
+        "tempC": 10.2,
+        "rhPct": 43.5
+      },
+      {
+        "hour": 33.0,
+        "tempC": 8.2,
+        "rhPct": 44.4
+      },
+      {
+        "hour": 34.0,
+        "tempC": 6.4,
+        "rhPct": 46.9
+      },
+      {
+        "hour": 35.0,
+        "tempC": 4.7,
+        "rhPct": 49.5
+      },
+      {
+        "hour": 36.0,
+        "tempC": 3.0,
+        "rhPct": 52.3
+      },
+      {
+        "hour": 37.0,
+        "tempC": 1.7,
+        "rhPct": 51.1
+      },
+      {
+        "hour": 38.0,
+        "tempC": 1.2,
+        "rhPct": 49.8
+      },
+      {
+        "hour": 39.0,
+        "tempC": 0.9,
+        "rhPct": 51.3
+      },
+      {
+        "hour": 40.0,
+        "tempC": 0.5,
+        "rhPct": 52.7
+      },
+      {
+        "hour": 41.0,
+        "tempC": 0.4,
+        "rhPct": 53.2
+      },
+      {
+        "hour": 42.0,
+        "tempC": 0.4,
+        "rhPct": 51.9
+      },
+      {
+        "hour": 43.0,
+        "tempC": 0.4,
+        "rhPct": 49.4
+      },
+      {
+        "hour": 44.0,
+        "tempC": 1.1,
+        "rhPct": 46.5
+      },
+      {
+        "hour": 45.0,
+        "tempC": 1.6,
+        "rhPct": 44.4
+      },
+      {
+        "hour": 46.0,
+        "tempC": 2.9,
+        "rhPct": 40.9
+      },
+      {
+        "hour": 47.0,
+        "tempC": 4.7,
+        "rhPct": 35.0
+      },
+      {
+        "hour": 48.0,
+        "tempC": 6.1,
+        "rhPct": 31.3
+      }
+    ]
+  },
+  "moisture": {
+    "m1Pct": 4.0,
+    "m10Pct": 5.0,
+    "m100Pct": 6.0,
+    "livePct": 30.0
+  },
+  "ignitions": [
+    {
+      "hour": 0.0,
+      "xM": 13866.3,
+      "zM": 15599.8,
+      "radiusM": 48.0
+    }
+  ],
+  "recordFile": "record.json",
+  "georeference": {
+    "utmZone": 14,
+    "northernHemisphere": true,
+    "originEastingM": 466880.0,
+    "originNorthingM": 3951584.0,
+    "datum": ""
+  },
+  "groundImageFile": "ground.jpg"
+}

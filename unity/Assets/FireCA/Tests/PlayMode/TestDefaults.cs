@@ -18,6 +18,7 @@ public sealed class TestDefaults
         // The tests read values in SI. A test of the US fire units sets them for itself.
         FireCAApp.StartupUnitSystem = UnitSystem.SI;
         Units.Set(UnitSystem.SI);
+        GridSpec.SetFireCellSize(GridSpec.DefaultFireCellSizeM);
     }
 
     [OneTimeTearDown]
@@ -26,5 +27,6 @@ public sealed class TestDefaults
         FireCAApp.StartupLessonMode = false;
         FireCAApp.StartupFirebrands = true;
         FireCAApp.StartupUnitSystem = Units.Default;
+        GridSpec.SetFireCellSize(GridSpec.DefaultFireCellSizeM);
     }
 }

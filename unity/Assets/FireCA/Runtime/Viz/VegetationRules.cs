@@ -159,7 +159,9 @@ namespace FireCA
         /// </summary>
         public static List<PlantInstance> Place(byte[] fuel, float[] elevation, int fireCells)
         {
-            int cellsPerSite = Mathf.RoundToInt(SitePitchM / GridSpec.FireCellSizeM);
+            // With a Fire Grid cell above 4 m, one site is one cell.
+            int cellsPerSite = Mathf.Max(1, Mathf.RoundToInt(SitePitchM / GridSpec.FireCellSizeM));
+            float pitch = cellsPerSite * GridSpec.FireCellSizeM;
             int sites = fireCells / cellsPerSite;
             var plants = new List<PlantInstance>(sites * sites / 4);
             float extent = fireCells * GridSpec.FireCellSizeM;
@@ -168,8 +170,8 @@ namespace FireCA
                 for (int i = 0; i < sites; i++)
                 {
                     uint ui = (uint)i, uj = (uint)j;
-                    float x = Mathf.Min((i + Hash01(ui, uj, 1u)) * SitePitchM, extent - 0.01f);
-                    float z = Mathf.Min((j + Hash01(ui, uj, 2u)) * SitePitchM, extent - 0.01f);
+                    float x = Mathf.Min((i + Hash01(ui, uj, 1u)) * pitch, extent - 0.01f);
+                    float z = Mathf.Min((j + Hash01(ui, uj, 2u)) * pitch, extent - 0.01f);
                     int cx = (int)(x / GridSpec.FireCellSizeM), cz = (int)(z / GridSpec.FireCellSizeM);
                     FuelVegetation rule = For(fuel[cz * fireCells + cx]);
                     if (rule == null) continue;

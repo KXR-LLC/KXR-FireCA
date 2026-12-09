@@ -23,7 +23,8 @@ namespace FireCA
             Clear();
             GridSpec grid = scenario.Grid;
             int n = grid.FireCells;
-            int step = Mathf.RoundToInt(VertexSpacingM / GridSpec.FireCellSizeM); // Fire Grid cells per quad
+            // Fire Grid cells per quad. A side has at most 1024 quads, the count of a Scenario with 4096 cells of 2 m.
+            int step = Mathf.Max(1, Mathf.RoundToInt(VertexSpacingM / GridSpec.FireCellSizeM), n / 1024);
             int quads = n / step;                                                  // quads per side
             int tiles = Mathf.Max(1, quads / TileQuads);
             int tileQuads = quads / tiles;
@@ -79,8 +80,10 @@ namespace FireCA
                     mesh.SetNormals(normals);
                     mesh.SetTangents(tangents);
                     mesh.SetIndices(indices, MeshTopology.Triangles, 0, false);
-                    float x0 = tx * tileQuads * VertexSpacingM, z0 = tz * tileQuads * VertexSpacingM;
-                    float size = tileQuads * VertexSpacingM;
+                    // The spacing of the vertices of this Scenario: 8 m with cells of 2 m, and 64 m for 2048 cells of 32 m.
+                    float spacing = step * GridSpec.FireCellSizeM;
+                    float x0 = tx * tileQuads * spacing, z0 = tz * tileQuads * spacing;
+                    float size = tileQuads * spacing;
                     var bounds = new Bounds();
                     bounds.SetMinMax(new Vector3(x0, minY, z0), new Vector3(x0 + size, maxY, z0 + size));
                     mesh.bounds = bounds;

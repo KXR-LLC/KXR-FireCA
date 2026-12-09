@@ -44,6 +44,8 @@ Shader "FireCA/MapView"
             Texture2D<float> _MapGhost2;
             float4 _MapGhostOn;     // x, y, z: 1 when the Ghost Run of the slot is on show
             float4 _MapGhostColor;
+            Texture2D<float> _MapRecord;    // the Record: the time of the first observed perimeter with the cell inside, s
+            float _MapRecordOn;
 
             struct MapVaryings
             {
@@ -146,6 +148,28 @@ Shader "FireCA/MapView"
                 for (int k = 0; k < 8; k++)
                     found = found || (MapIgnited(world + dirs[k] * r, cells) != center);
                 return found;
+            }
+
+            float MapRecordTime(float2 world, int cells)
+            {
+                int2 cell = clamp(int2(floor(world / _FireCA_GridParams.y)), 0, cells - 1);
+                return _MapRecord.Load(int3(cell, 0));
+            }
+
+            // The earliest time of a perimeter of the Record that passes within r of the position, or -1 with no perimeter.
+            float MapRecordEdge(float2 world, float r, int cells)
+            {
+                float center = MapRecordTime(world, cells);
+                float edge = -1.0;
+                const float2 dirs[4] = { float2(1.0, 0.0), float2(-1.0, 0.0), float2(0.0, 1.0), float2(0.0, -1.0) };
+                for (int k = 0; k < 4; k++)
+                {
+                    float other = MapRecordTime(world + dirs[k] * r, cells);
+                    if (other == center) continue;
+                    float t = min(other, center);
+                    edge = edge < 0.0 ? t : min(edge, t);
+                }
+                return edge;
             }
 
             bool MapGhostIgnited(Texture2D<float> ghost, float2 world, int cells)
@@ -289,6 +313,16 @@ Shader "FireCA/MapView"
                         || (_MapGhostOn.z > 0.5 && MapGhostOutline(_MapGhost2, world, cells));
                     if (outline)
                         color = _MapGhostColor.rgb;
+                }
+
+                // The Record (decision D54): each observed perimeter as a black line with a white edge. A perimeter
+                // with a time after the Sim Clock time has dashes.
+                if (_MapRecordOn > 0.5)
+                {
+                    float inner = MapRecordEdge(world, 1.0 * _MapView.z, cells);
+                    float outer = inner >= 0.0 ? inner : MapRecordEdge(world, 2.2 * _MapView.z, cells);
+                    if (outer >= 0.0 && (outer <= _FireCA_FireParams.x || frac((pixel.x + pixel.y) / 14.0) < 0.6))
+                        color = inner >= 0.0 ? float3(0.0, 0.0, 0.0) : float3(1.0, 1.0, 1.0);
                 }
 
                 // Layer 9: the Treatment. Retardant in red, water in blue, a hand line in brown, and a dozer line in a

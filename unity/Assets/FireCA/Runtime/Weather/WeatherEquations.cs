@@ -31,6 +31,36 @@ namespace FireCA
             return mean + amp * Math.Cos(2.0 * Math.PI * (solarHour - 15.0) / 24.0);
         }
 
+        /// <summary>The observed air temperature (deg C) and humidity (percent) at a time, by linear interpolation. The ends hold their values.</summary>
+        public static void InterpolateObservations(ScenarioData.WeatherObservation[] observations, double hours, out double tempC, out double rhPct)
+        {
+            int n = observations.Length;
+            if (hours <= observations[0].hour) { tempC = observations[0].tempC; rhPct = observations[0].rhPct; return; }
+            for (int i = 1; i < n; i++)
+            {
+                if (hours > observations[i].hour) continue;
+                double w = (hours - observations[i - 1].hour) / Math.Max(observations[i].hour - observations[i - 1].hour, 1e-9);
+                tempC = observations[i - 1].tempC + (observations[i].tempC - observations[i - 1].tempC) * w;
+                rhPct = observations[i - 1].rhPct + (observations[i].rhPct - observations[i - 1].rhPct) * w;
+                return;
+            }
+            tempC = observations[n - 1].tempC;
+            rhPct = observations[n - 1].rhPct;
+        }
+
+        /// <summary>
+        /// The tempMaxC, tempMinC, and rhMinPct that make ReferenceTempC and RelativeHumidityPct give an observed
+        /// temperature and an observed humidity at a solar hour.
+        /// </summary>
+        public static void DiurnalValuesFor(double tempC, double rhPct, double solarHour, out double tempMaxC, out double tempMinC, out double rhMinPct)
+        {
+            const double amp = 0.25;
+            double mean = tempC - amp * Math.Cos(2.0 * Math.PI * (solarHour - 15.0) / 24.0);
+            tempMaxC = mean + amp;
+            tempMinC = mean - amp;
+            rhMinPct = rhPct * SaturationVaporPressure(tempC) / SaturationVaporPressure(tempMaxC);
+        }
+
         public static double AirTempC(double referenceTempC, double lapseRateCPerKm, double elevationM, double referenceElevationM) =>
             referenceTempC - lapseRateCPerKm * (elevationM - referenceElevationM) / 1000.0;
 

@@ -9,7 +9,7 @@ namespace FireCA
         ScenarioFiles,
         /// <summary>Check 1. gridSize is 512, 1024, 2048, or 4096.</summary>
         GridSize,
-        /// <summary>Check 2. cellSizeM is 2.0.</summary>
+        /// <summary>Check 2. cellSizeM is 2, 4, 8, 16, or 32.</summary>
         CellSize,
         /// <summary>Check 3. The size of elevation.r32 equals gridSize * gridSize * 4 bytes.</summary>
         ElevationFileSize,
@@ -55,9 +55,9 @@ namespace FireCA
             if (!GridSpec.IsValidFireSize(d.gridSize))
                 throw new ScenarioException(ScenarioCheck.GridSize,
                     $"gridSize is {d.gridSize}. The value must be 512, 1024, 2048, or 4096.");
-            if (d.cellSizeM != GridSpec.FireCellSizeM)
+            if (!GridSpec.IsValidCellSize(d.cellSizeM))
                 throw new ScenarioException(ScenarioCheck.CellSize,
-                    $"cellSizeM is {d.cellSizeM}. The value must be 2.0.");
+                    $"cellSizeM is {d.cellSizeM}. The value must be 2, 4, 8, 16, or 32.");
         }
 
         /// <summary>Check 3.</summary>
@@ -107,6 +107,17 @@ namespace FireCA
                 if (!(wind[i].hour > wind[i - 1].hour))
                     throw new ScenarioException(ScenarioCheck.WindEntries,
                         $"The hour of wind entry {i} is {wind[i].hour}. The hour values must increase.");
+            var observations = d.weather.observations;
+            for (int i = 0; observations != null && i < observations.Length; i++)
+            {
+                if (i > 0 && !(observations[i].hour > observations[i - 1].hour))
+                    throw new ScenarioException(ScenarioCheck.WindEntries,
+                        $"The hour of weather observation {i} is {observations[i].hour}. The hour values must increase.");
+                if (!(observations[i].rhPct >= 1f && observations[i].rhPct <= 100f) || !(observations[i].tempC > -60f && observations[i].tempC < 60f))
+                    throw new ScenarioException(ScenarioCheck.TemperatureRange,
+                        $"Weather observation {i} has a temperature of {observations[i].tempC} and a humidity of {observations[i].rhPct}. " +
+                        "The temperature must be between -60 and 60, and the humidity must be between 1 and 100.");
+            }
 
             if (!(d.weather.tempMaxC > d.weather.tempMinC))
                 throw new ScenarioException(ScenarioCheck.TemperatureRange,

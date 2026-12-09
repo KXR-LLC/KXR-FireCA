@@ -20,6 +20,8 @@ namespace FireCA
         public GridSpec Grid;
         /// <summary>The path of the Ground Image file, or null when the Scenario has none.</summary>
         public string GroundImagePath;
+        /// <summary>The Record of the Scenario, or null when the Scenario has none.</summary>
+        public RecordData Record;
     }
 
     /// <summary>The Scenario loader. Reads and validates the three files of a Scenario folder.</summary>
@@ -93,6 +95,21 @@ namespace FireCA
                 if (!File.Exists(groundImagePath))
                     throw new ScenarioException(ScenarioCheck.ScenarioFiles, $"The Ground Image file '{data.groundImageFile}' is not in the folder.");
             }
+            RecordData record = null;
+            if (!string.IsNullOrEmpty(data.recordFile))
+            {
+                string recordPath = Path.Combine(folder, data.recordFile);
+                if (!File.Exists(recordPath))
+                    throw new ScenarioException(ScenarioCheck.ScenarioFiles, $"The Record file '{data.recordFile}' is not in the folder.");
+                try
+                {
+                    record = JsonUtility.FromJson<RecordData>(File.ReadAllText(recordPath));
+                }
+                catch (Exception e)
+                {
+                    throw new ScenarioException(ScenarioCheck.ScenarioFiles, $"{data.recordFile} is not valid JSON. {e.Message}");
+                }
+            }
             ScenarioValidation.CheckSettings(data);
 
             byte[] fuel;
@@ -115,8 +132,9 @@ namespace FireCA
                 Fuel = fuel,
                 MinElevation = min,
                 MaxElevation = max,
-                Grid = new GridSpec(data.gridSize, min),
+                Grid = new GridSpec(data.gridSize, min, data.cellSizeM),
                 GroundImagePath = groundImagePath,
+                Record = record,
             };
         }
 

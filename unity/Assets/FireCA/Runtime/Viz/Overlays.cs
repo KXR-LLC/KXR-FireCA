@@ -159,7 +159,7 @@ namespace FireCA
 
         /// <summary>The lowest and the highest value of the Air temperature Overlay, deg C.</summary>
         public static Vector2 AirTemperatureRange(WeatherModel weather) =>
-            new Vector2(weather.TempMinC - 10f, weather.TempMaxC + 5f);
+            new Vector2(weather.TempRangeC.x - 10f, weather.TempRangeC.y + 5f);
 
         /// <summary>Binds the weather textures and the weather inputs to the terrain shader.</summary>
         public void BindWeather(TextureRegistry registry, WeatherModel weather)

@@ -72,9 +72,44 @@ namespace FireCA
         public float WindSpeedMps { get; private set; }
         public float WindFromDeg { get; private set; }
 
-        public float TempMaxC => _tempMaxOverride ?? _data.weather.tempMaxC;
-        public float TempMinC => _tempMinOverride ?? _data.weather.tempMinC;
-        public float RhMinPct => _rhMinOverride ?? _data.weather.rhMinPct;
+        public float TempMaxC => _tempMaxOverride ?? (Observed(out double max, out _, out _) ? (float)max : _data.weather.tempMaxC);
+        public float TempMinC => _tempMinOverride ?? (Observed(out _, out double min, out _) ? (float)min : _data.weather.tempMinC);
+        public float RhMinPct => _rhMinOverride ?? (Observed(out _, out _, out double rh) ? (float)rh : _data.weather.rhMinPct);
+
+        /// <summary>
+        /// True when the air temperature and the humidity come from the observations of the Scenario
+        /// (docs/decisions.md, decision D54). A manual temperature or humidity turns the observations off.
+        /// </summary>
+        public bool UsesObservations => _data.weather.observations != null && _data.weather.observations.Length > 0
+            && _tempMaxOverride == null && _tempMinOverride == null && _rhMinOverride == null;
+
+        /// <summary>The lowest and the highest air temperature of the run at the reference elevation, deg C.</summary>
+        public Vector2 TempRangeC
+        {
+            get
+            {
+                if (!UsesObservations) return new Vector2(TempMinC, TempMaxC);
+                float low = float.MaxValue, high = float.MinValue;
+                foreach (ScenarioData.WeatherObservation o in _data.weather.observations)
+                {
+                    low = Mathf.Min(low, o.tempC);
+                    high = Mathf.Max(high, o.tempC);
+                }
+                return new Vector2(low, high);
+            }
+        }
+
+        // The equations of the air temperature and of the humidity take tempMaxC, tempMinC, and rhMinPct. With
+        // observations, the three values are the values that make the equations give the observed temperature and the
+        // observed humidity at the present time. The compute shaders and the Probe use the same equations with no change.
+        bool Observed(out double tempMaxC, out double tempMinC, out double rhMinPct)
+        {
+            tempMaxC = tempMinC = rhMinPct = 0.0;
+            if (!UsesObservations) return false;
+            WeatherEquations.InterpolateObservations(_data.weather.observations, WeatherTime / 3600.0, out double temp, out double rh);
+            WeatherEquations.DiurnalValuesFor(temp, rh, SolarHour, out tempMaxC, out tempMinC, out rhMinPct);
+            return true;
+        }
 
         /// <summary>The simulation time of the last update, s.</summary>
         public double WeatherTime => double.IsNaN(_lastUpdate) ? 0.0 : _lastUpdate;

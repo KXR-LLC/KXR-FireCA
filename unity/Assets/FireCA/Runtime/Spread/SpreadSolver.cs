@@ -61,7 +61,11 @@ namespace FireCA
         bool _disposed;
 
         /// <summary>A cell that ignited more than this many seconds ago does not ignite a neighbor.</summary>
-        public float SourceHoldS = 1800f;
+        /// <remarks>
+        /// 1800 s for a cell of 2 m. The value grows with the cell size, so the slowest fire that still spreads has
+        /// the same rate of spread at each cell size (docs/decisions.md, decision D54).
+        /// </remarks>
+        public float SourceHoldS = 1800f * GridSpec.CellScale;
         public float SmolderFraction = 0.05f;
         public float SmolderDecayS = 600f;
         /// <summary>Multiplier on the computed Fire step. The step independence test sets 0.25.</summary>
@@ -422,6 +426,9 @@ namespace FireCA
             if (!deferStats) LastIgnitionXZ = centerXZ;
             FirstIgnitionTime = Math.Min(FirstIgnitionTime, time);
             float cell = GridSpec.FireCellSizeM;
+            // A circle with a radius of 0.75 cells holds the center of one cell or more. The radius of 0.1 m of
+            // IgniteCell stays: its center is the center of a cell.
+            if (radiusM > 0.5f) radiusM = Mathf.Max(radiusM, 0.75f * cell);
             int reach = Mathf.CeilToInt(radiusM / cell) + 1;
             int ox = Mathf.FloorToInt(centerXZ.x / cell) - reach, oz = Mathf.FloorToInt(centerXZ.y / cell) - reach;
             int size = 2 * reach + 1;

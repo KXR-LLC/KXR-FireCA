@@ -18,7 +18,7 @@ namespace FireCA.Tests
     /// </summary>
     public sealed class LessonMilestoneTests
     {
-        const float Cell = GridSpec.FireCellSizeM;
+        static float Cell => GridSpec.FireCellSizeM;
         const double TwoHours = 7200.0;
 
         FireCAApp _app;

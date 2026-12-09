@@ -34,6 +34,22 @@ e         = (rhMinPct / 100) * es(tempMaxC)
 rhPct(cell) = clamp(100 * e / es(airTempC(cell)), 1, 100)
 ```
 
+### Observed temperature and humidity
+
+A Scenario of a real fire can hold the observed air temperature and humidity by time, in `weather.observations` (decision D54 in `decisions.md`). With one entry or more, the Weather Model interpolates the observations linearly by time. Before the first entry and after the last entry, the nearest entry holds.
+
+The equations above do not change. At each update, the Weather Model computes the `tempMaxC`, `tempMinC`, and `rhMinPct` that make the equations give the observed temperature and the observed humidity at the present solar hour:
+
+```text
+amp       = 0.25
+tMean     = tempObserved - amp * cos(2 * pi * (solarHour - 15) / 24)
+tempMaxC  = tMean + amp
+tempMinC  = tMean - amp
+rhMinPct  = rhObserved * es(tempObserved) / es(tempMaxC)
+```
+
+A manual temperature or humidity from the Control Panel turns the observations off.
+
 ### Sun position
 
 `N` is `dayOfYear`. `lat` is `latitudeDeg`. The sun direction is a unit vector in world axes (X east, Y up, Z north).

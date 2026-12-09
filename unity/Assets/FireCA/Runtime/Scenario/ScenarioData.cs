@@ -14,6 +14,8 @@ namespace FireCA
         public string fuelFile = "fuel.png";
         /// <summary>Optional. The Ground Image: a JPEG or PNG color image of the ground. See docs/decisions.md, decision D29.</summary>
         public string groundImageFile = "";
+        /// <summary>Optional. The file of the Record: the observed perimeters of a real fire (docs/decisions.md, decision D54).</summary>
+        public string recordFile = "";
         public float latitudeDeg;
         public int dayOfYear;
         public float startSolarHour;
@@ -116,6 +118,21 @@ namespace FireCA
             public float lapseRateCPerKm;
             public float stabilityKPerM;
             public WindEntry[] wind = Array.Empty<WindEntry>();
+            /// <summary>
+            /// Optional. The observed air temperature and humidity at the reference elevation, by time. With one entry
+            /// or more, the Weather Model uses these values in place of the daily curve of tempMaxC, tempMinC, and
+            /// rhMinPct (docs/decisions.md, decision D54).
+            /// </summary>
+            public WeatherObservation[] observations = Array.Empty<WeatherObservation>();
+        }
+
+        [Serializable]
+        public sealed class WeatherObservation
+        {
+            /// <summary>Hours from the start of the Scenario.</summary>
+            public float hour;
+            public float tempC;
+            public float rhPct;
         }
 
         [Serializable]

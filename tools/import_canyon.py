@@ -32,7 +32,9 @@ import sys
 
 import numpy as np
 
+# The Fire Grid cell size. The argument --cell-size changes the value (docs/decisions.md, decision D54).
 CELL_SIZE_M = 2.0
+VALID_CELL_SIZES = (2.0, 4.0, 8.0, 16.0, 32.0)
 VALID_GRID_SIZES = (512, 1024, 2048, 4096)
 MIN_ELEVATION_M = -500.0
 MAX_ELEVATION_M = 9000.0
@@ -238,7 +240,7 @@ def build_settings(args, latitude, grid_size, georeference=None):
     data = json.loads(json.dumps(DEFAULT_SETTINGS))
     if args.settings:
         template = json.load(open(args.settings))
-        for key in ("dayOfYear", "startSolarHour", "weather", "moisture", "ignitions", "cameraPresets", "landmarks"):
+        for key in ("dayOfYear", "startSolarHour", "weather", "moisture", "ignitions", "cameraPresets", "landmarks", "recordFile"):
             if key in template:
                 data[key] = template[key]
         stated = template.get("latitudeDeg")
@@ -266,7 +268,7 @@ def validate(scenario, elevation, fuel):
     n = scenario["gridSize"]
     if n not in VALID_GRID_SIZES:
         failed.append("GridSize")
-    if scenario["cellSizeM"] != CELL_SIZE_M:
+    if scenario["cellSizeM"] not in VALID_CELL_SIZES:
         failed.append("CellSize")
     if elevation.size * 4 != n * n * 4 or elevation.dtype != np.dtype("<f4"):
         failed.append("ElevationFileSize")
@@ -299,6 +301,8 @@ def main(argv=None):
     parser.add_argument("--out", required=True, help="Scenario folder to write")
     parser.add_argument("--name", help="Scenario name. The default is the name of the Scenario folder.")
     parser.add_argument("--grid-size", type=int, default=4096, choices=VALID_GRID_SIZES)
+    parser.add_argument("--cell-size", type=float, default=2.0, choices=VALID_CELL_SIZES,
+                        help="Fire Grid cell size, m. The default is 2. A larger cell gives a larger box: 2048 cells of 32 m cover 65.5 km.")
     parser.add_argument("--west", type=float, help="West edge of the Fire Grid, in the coordinate system of the elevation raster")
     parser.add_argument("--south", type=float, help="South edge of the Fire Grid")
     parser.add_argument("--settings", help="scenario.json with weather, moisture, date, and ignition values to keep")
@@ -308,6 +312,8 @@ def main(argv=None):
     parser.add_argument("--utm-zone", type=int, help="UTM zone of the rasters, for the tifffile reader when a raster has no EPSG code")
     parser.add_argument("--reader", choices=("auto", "gdal", "tifffile"), default="auto")
     args = parser.parse_args(argv)
+    global CELL_SIZE_M
+    CELL_SIZE_M = args.cell_size
 
     reader = args.reader
     if reader == "auto":

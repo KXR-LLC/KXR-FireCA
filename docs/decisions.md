@@ -1334,3 +1334,78 @@ The benchmark of the Windows player of release 0.6.1 at 2560 x 1440 on one RTX 5
 - The fuel break has one width. A wide fuel break, for example a road or a burned strip, needs two lines side by side.
 - The fuel break takes effect at the present Sim Clock time only. A fuel break with a start time in the future is not built.
 - The question to fire practitioners, whether the Resources are for training, for use at a fire, or for both (item 4 of group G), is not asked yet.
+
+## D54: The cell size of a Scenario, the Record, and the Rhea Fire case
+
+**Question.** Group H of the review of release 0.6.1 (`review-2026-12.md`) names three real fires as validation cases. The user chose the Rhea Fire (Oklahoma, April 2018) as the first case, end to end. The final perimeter of the Rhea Fire is 55.8 km by 50.5 km. The Fire Grid had a fixed cell of 2 m, so the largest Scenario was 8.2 km. The Weather Model had one daily curve for the air temperature and the humidity, and the weather of 12 to 14 April 2018 had a dryline and a cold front. The app had no way to show an observed fire perimeter and no number for the match.
+
+**Answer.**
+
+1. `cellSizeM` of `scenario.json` can be 2, 4, 8, 16, or 32. `GridSpec.FireCellSizeM` holds the cell size of the loaded Scenario, and `FireCAApp.LoadScenarioFiles` sets it. The Wind Grid cell is 16 Fire Grid cells, as before: 32 m for a cell of 2 m, and 512 m for a cell of 32 m. `tools/import_canyon.py` has the argument `--cell-size`.
+2. The Wind Grid keeps cubic cells and 128 levels. The Surface Wind sample height is 1.5 Wind Grid cells (48 m with a cell of 32 m, as before). The cap of the wind profile is the larger of 600 m and 2 Wind Grid cells.
+3. The source hold time of the Spread Solver is 1800 s times the cell size divided by 2 m. The slowest fire that still spreads then has the same rate of spread at each cell size.
+4. An ignition circle with a radius under 0.75 cells grows to 0.75 cells, so the circle holds the center of one cell or more.
+5. The terrain mesh has at most 1024 quads on a side, and the culling box of a tile follows the vertex spacing of the Scenario. The Vegetation has one site for each cell when the cell is above 4 m. The wind arrows of the 3D terrain have a spacing of 64 cells, and the wind arrows of the Map View scale by the same ratio.
+6. The speed of the Wind Particles is 30 times the wind up to an extent of 8192 m, and grows with half the extent above that. With a Wind Grid cell above 32 m, the particles fly between 0.5 and 1.5 Wind Grid cells above the ground. With the values of a Scenario of 8 km, a trail on `rhea-fire` was shorter than one pixel, and each ribbon showed as a pale dab.
+7. A Scenario with a cell above 8 m has no Wind Nest, because a Wind Nest cell must cover 2 Fire Grid cells or more and the largest Wind Nest cell is 16 m.
+8. The optional array `weather.observations` of `scenario.json` holds the observed air temperature and humidity at the reference elevation by time. With one entry or more, the Weather Model uses the observation of the present time in place of the daily curve. The equations of `03-weather-wind.md` do not change: the Weather Model gives them the `tempMaxC`, `tempMinC`, and `rhMinPct` that produce the observed values at the present time. A manual temperature or humidity turns the observations off.
+9. The Record is a new term: the observed perimeters of a real fire, each with its time. The optional field `recordFile` of `scenario.json` names the file. `FireRecord` fills each perimeter on the Fire Grid, and each cell keeps the time of the first perimeter that has the cell inside.
+10. The Map View draws each perimeter of the Record as a black line with a white edge. A perimeter with a time after the Sim Clock time has dashes. The switch "Record perimeters" of the View tab hides the layer.
+11. The button "Compare with the Record" of the Tools tab compares the Arrival Time of the model with each perimeter of the Record that has a time up to the Sim Clock time. For each perimeter, the result is the observed area, the model area at the time of the perimeter, the area that both hold, and the overlap. The overlap is the Sorensen index: 2 times the shared area divided by the sum of the two areas.
+12. The Scenario `rhea-fire` is the first case: 2048 cells of 32 m, a box of 65.5 km in UTM zone 14N. `data/rhea/README.md` holds the sources, the commands, and the assumptions.
+
+**Reason.** The LANDFIRE fuel data has cells of 30 m, so a cell of 32 m loses no fuel detail. A static cell size in `GridSpec` keeps the code that reads it unchanged. One Scenario is loaded at a time. The Sorensen index is a common measure of the match of two burned areas, and it needs no tuning.
+
+**Limits of a cell above 2 m.**
+
+- The Wind Solver resolves no terrain feature smaller than one Wind Grid cell. With a cell of 512 m on the plains of Oklahoma, the Surface Wind is close to the background wind of the Weather Model. The plume of the fire is one or two cells wide and is not a model of the real plume.
+- A Fireline, a fuel break, and a Drop have a width in cells. A hand line is 32 m wide with a cell of 32 m. A Drop with a swath narrower than a cell can treat no cell. The Resources move in steps of 2 m. The Resources and the Orders are not tested with a cell above 2 m.
+- The launch rate of the Firebrands is a rate for each cell, so a larger cell gives fewer Firebrands for each hectare.
+- The Plants keep their real size, so the Vegetation is sparse with a large cell.
+- One cell of the not-burnable code "Urban" is a barrier 32 m wide. A road of the LANDFIRE data is one cell wide and stops the fire of the model, and a real grass fire in a strong wind crosses a road.
+
+**Results.** The EditMode tests in `RecordAndCellSizeTests.cs` cover the grid sizes, the observations, the fill of the Record, and the scores. The PlayMode tests in `CellSizeTests.cs` cover a fire on cells of 32 m against the analytic ellipse (head, back, and width within 6 percent or 2 cells), the ignition, the return to cells of 2 m, and the load of `rhea-fire`.
+
+The first runs of `rhea-fire` on 2026-12-09 used the RTX 5090, Lesson Mode off, the Firebrands off, the Wind Solver on, and a time scale of 1000. The app held 1000 times real time at about 200 frames/s, so 41 hours of the fire took about 150 seconds.
+
+| Run | Perimeter of the Record | Observed (ha) | Model (ha) | Both (ha) | Overlap |
+|---|---|---|---|---|---|
+| The Scenario as built | 13 April 10:00 UTC, hour 16.5 | 51,093 | 21,716 | 14,792 | 0.41 |
+| The Scenario as built | 14 April 10:00 UTC, hour 40.5 | 94,435 | 87,456 | 53,049 | 0.58 |
+| The road cells burnable | 13 April 10:00 UTC, hour 16.5 | 51,093 | 29,510 | 20,405 | 0.51 |
+| The road cells burnable | 14 April 10:00 UTC, hour 40.5 | 94,435 | 109,323 | 65,297 | 0.64 |
+
+The second run is a sensitivity test in memory, with no change to a file: each cell of the code "Urban" that touches a burnable cell took the fuel code of that neighbor.
+
+What the runs show:
+
+- The head of the model is too slow on the first day. The observed perimeter of hour 16.5 reaches 43 km north of the origin. The model reaches about 15 km in that time, by eye from the Map View. The observed mean rate of the head on 12 April is 4 to 6 km/h. The wind of the Scenario is the mean wind of the ASOS stations, and the gusts were 30 to 40 percent higher.
+- The model spreads too far against the wind and across the wind. It burns ground west and southwest of the origin that the real fire did not burn. Firefighters held parts of the real perimeter, and the model has no suppression in these runs.
+- The agriculture cells (26 percent of the box) and the road cells do not burn in the model. They shape the model perimeter strongly. The observed perimeters hold much agriculture ground.
+- The model area at hour 40.5 is close to the observed area, and this is partly chance: the head is too slow, and the flanks are too wide.
+
+These runs are one case, with assumptions in the inputs, and are not a validation of the model. No Rothermel equation and no Fuel Table value changed.
+
+**Assumptions of the Scenario.**
+
+| Value | Assumption |
+|---|---|
+| Start of the fire, 12 April 17:30 UTC | From Lindley and others (2019). The IRWIN record gives a discovery time of 19:07 UTC. |
+| Wind | The mean of the ASOS stations Woodward (KWWR) and Clinton-Sherman (KCSM), each hour. The 10 m wind divided by 1.15 gives the wind at 6.1 m. |
+| Air temperature and humidity | The mean of the same two stations, each hour |
+| Fuel moisture at the start | 4, 5, and 6 percent for the 1-hour, 10-hour, and 100-hour fuels. Lindley and others give 5 percent for the 1000-hour fuel. |
+| Live fuel moisture, 30 percent | The grass was dormant. 30 percent is the value of a cured herbaceous fuel. |
+| Fuel | LANDFIRE 2016 Remap, FBFM13, the version nearest before the fire |
+| Time of the first perimeter, 13 April 10:00 UTC | The time stamp of GeoMAC. The stamp looks nominal. The IRWIN origin lies outside this perimeter, so the perimeter is coarse. |
+
+**Open points.**
+
+- The cause of the slow head is not separated yet. The candidates are the fuel model of the grass (model 2 for most of the box, model 1 for 11 percent), the mean wind with no gusts, the barrier cells, and the missing spotting. A run with fuel model 1 or 3 for the grass, and a run with the Firebrands, would separate them.
+- The Firebrands run only in the Ticks of Lesson Mode (decision D53), so the runs have no spotting.
+- The elevation file of `rhea-fire` is 16.8 MB and is not in the repository, like the elevation files of the other large Scenarios. The test of `rhea-fire` reports "ignored" with no elevation file.
+- The Pagami Creek Fire and the River Fire are not built. It is not known which River Fire the reviewer meant.
+- The Record shows on the Map View only. The 3D terrain does not draw it.
+- A Scenario with a cell of 4, 8, or 16 m is not tested.
+- From the default camera of `rhea-fire`, no Plant draws, because the Vegetation draws a Plant up to 9 km from the camera. The Plants show when the camera is near the ground.
+- The count of the Wind Particles does not grow with the Scenario. With 5000 ribbons on `rhea-fire`, the ribbons cover much of the terrain from the default camera.
+- The help text of the ignite tool says "within 6 m" for each cell size.

@@ -150,7 +150,7 @@ void FireCA_ApplyOverlay(int overlay, float opacity, float2 worldXZ, int2 cell, 
         }
         else if (overlay == FIRECA_OVERLAY_SURFACE_WIND)
         {
-            // 0 to 20 m/s, with direction arrows on a 128 m spacing. The length of an arrow rises with the speed.
+            // 0 to 20 m/s, with direction arrows on a spacing of 64 cells (128 m with cells of 2 m). The length of an arrow rises with the speed.
             float2 wind = _FireCA_SurfaceWind.SampleLevel(fireca_linear_clamp_sampler, uv, 0).xy;
             overlayColor = FireCA_ColorMap(length(wind) / 20.0);
             float spacing = max(arrowSpacingM, 1.0);
@@ -314,7 +314,7 @@ void FireCATerrain_float(float3 PositionWS, out float3 BaseColor, out float3 Nor
     int overlay = (int)round(_FireCA_OverlayParams.x);
     float opacity = saturate(_FireCA_OverlayParams.y);
     float scarWeight;
-    FireCA_ApplyOverlay(overlay, opacity, PositionWS.xz, cell, cells, uv, fuel, spreadB, 128.0, 1, color, scarWeight);
+    FireCA_ApplyOverlay(overlay, opacity, PositionWS.xz, cell, cells, uv, fuel, spreadB, 64.0 * _FireCA_GridParams.y, 1, color, scarWeight);
 
     // The Treatment (docs/07-suppression-spotting.md): a Fireline is a strip of bare soil, retardant is red, and
     // water darkens the ground.

@@ -217,7 +217,7 @@ namespace FireCA
             var sunDirection = new Vector4(sun.x, sun.y, sun.z, 0f);
 
             float extent = grid.ExtentM;
-            var bounds = new Bounds(new Vector3(extent * 0.5f, grid.WindBottomY + 2048f, extent * 0.5f), new Vector3(extent, 4096f, extent) * 1.2f);
+            var bounds = new Bounds(new Vector3(extent * 0.5f, grid.WindBottomY + 0.5f * GridSpec.WindCellsY * GridSpec.WindCellSizeM, extent * 0.5f), new Vector3(extent, GridSpec.WindCellsY * GridSpec.WindCellSizeM, extent) * 1.2f);
 
             // 3. Draw the Plants, one call per level of detail.
             for (int lod = 0; lod < PlantModels.LodCount; lod++)

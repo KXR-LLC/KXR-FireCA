@@ -47,3 +47,7 @@ __pycache__/
 
 # Test reports and logs from the computers of testers
 /0.5.2_results/
+
+# The Rhea Fire Scenario: the elevation file is large, and the build folder holds copies (data/rhea/README.md)
+/unity/Assets/StreamingAssets/Scenarios/rhea-fire/elevation.r32
+/data/rhea/build/
