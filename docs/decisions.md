@@ -1255,3 +1255,53 @@ The benchmark of the Windows player of release 0.6.1 at 2560 x 1440 on one RTX 5
 - The drag of a Probe was tested on the Map View only. The code is the same for the 3D view.
 - The slide tab was not tried with a real mouse in a standalone player.
 - The slide tab of the Stats HUD sits next to the last button of the Tool Bar at a width of 1920 pixels.
+
+## D52: The fixed fuel palette and the symbols of PMS 936
+
+**Question.** Group F of the review of release 0.6.1 (`review-2026-12.md`) asks for one fixed palette for the fuel models (R2), and for the map symbols of NWCG PMS 936 where they fit. The Fuel model Overlay had 13 colors that the project chose, and one gray for each fuel code that does not burn. Which colors and which symbols does the app use?
+
+**Answer.**
+
+1. The Fuel model Overlay and its legend use the colors of LANDFIRE for FBFM13. The source is the attribute file `LF2025_FBFM13.csv` of landfire.gov, columns R, G, and B. The legend of the LANDFIRE service `LF2025_FBFM13_CONUS` gives the same colors.
+
+| Fuel code | Name in LANDFIRE | Color |
+|---|---|---|
+| 1 | FBFM1 | `#FFFFBE` |
+| 2 | FBFM2 | `#FFFF00` |
+| 3 | FBFM3 | `#E6C50B` |
+| 4 | FBFM4 | `#FFD37F` |
+| 5 | FBFM5 | `#FFAA66` |
+| 6 | FBFM6 | `#CDAA66` |
+| 7 | FBFM7 | `#897044` |
+| 8 | FBFM8 | `#D3FFBE` |
+| 9 | FBFM9 | `#70A800` |
+| 10 | FBFM10 | `#267300` |
+| 11 | FBFM11 | `#E8BEFF` |
+| 12 | FBFM12 | `#7A8EF5` |
+| 13 | FBFM13 | `#C500FF` |
+| 91 | Urban | `#84008A` |
+| 92 | Snow/Ice | `#9FA1F0` |
+| 93 | Agriculture | `#E973FF` |
+| 98 | Water | `#0000FF` |
+| 99 | Barren | `#BFBFBF` |
+
+2. Each fuel code that does not burn has its own color and its own row in the legend. Before, the five codes had one gray.
+3. The palette is fixed. The app has no control that changes it.
+4. The natural fuel colors of the 3D terrain do not change. They are the color of the ground with no Overlay, and they are not a legend.
+5. A Spot Fire on the Map View is the symbol "Hot Spot - Spot Fire" of PMS 936: a red ring with a red dot at its center. Before, the symbol was a ring with no dot in the Alert color. The red is `#FF2A1F`, which is an **Assumption**, because the page of NWCG shows the symbol as a picture and gives no color value.
+6. The fire perimeter keeps the color by its rate of spread (decision D48). PMS 936 draws an uncontained perimeter as a red line with ticks and a contained fire edge as a black line. The two symbols show containment, and the app shows the rate of spread, which the reviewer asked for.
+7. The Fireline keeps its solid brown line. PMS 936 draws a completed hand line as a black line with the letter H and a completed dozer line as a black line with crosses. A black line does not show on the dark Ground Image.
+8. Retardant and water keep their colors. PMS 936 has a line symbol for a retardant drop and no symbol for the area that the retardant covers.
+
+**Reason.** A fire practitioner who uses LANDFIRE products knows these colors, so the legend needs less reading. One source for the colors ends the question of which palette is right.
+
+**Results.** The EditMode tests in `FuelPaletteTests.cs` compare each color with the attribute file, and check that no two fuel codes of the legend have the same color.
+
+**Open points.**
+
+- The LANDFIRE colors of fuel models 4, 5, and 6 are close to each other, and the color of fuel model 5 is close to the color of the flaming cells on the Map View. `south-canyon` is mostly fuel model 5. A user who studies the fire should turn the Fuel model Overlay off or lower its opacity.
+- The color of the burned ground does not change. The question to fire practitioners about that color (item 3 of group F) is not asked yet.
+- The symbol "Fire Origin" of PMS 936, a red circle with a cross, is not built. The app does not mark the place of an ignition.
+- The letters and the crosses of the PMS 936 line symbols are not built.
+- The Vegetation shows the fuel type and not the density (item 4 of group F). The canopy cover layer of LANDFIRE belongs with the crown fire item of `roadmap.md`.
+- The symbols of PMS 936 were read from the pages of nwcg.gov on 2026-12-08, as pictures. The colors of the symbols were judged by eye.

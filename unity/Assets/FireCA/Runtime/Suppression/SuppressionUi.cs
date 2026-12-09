@@ -18,6 +18,8 @@ namespace FireCA
         public static readonly Color FirelineColor = UiStyle.Hex(0xA0703C);
         public static readonly Color RetardantColor = UiStyle.Hex(0xD8453A);
         public static readonly Color WaterColor = UiStyle.Hex(0x3F8FD8);
+        /// <summary>The red of the symbol "Hot Spot - Spot Fire" of NWCG PMS 936 (decision D52).</summary>
+        public static readonly Color SpotFireColor = UiStyle.Hex(0xFF2A1F);
 
         readonly Suppression _suppression;
         readonly FireCAApp _app;
@@ -492,15 +494,21 @@ namespace FireCA
             if (brands != null && _app.FirebrandsEnabled)
             {
                 double now = _app.Clock.Seconds;
-                painter.strokeColor = UiStyle.Alert;
+                // The symbol "Hot Spot - Spot Fire" of NWCG PMS 936: a red ring with a red dot at its center.
+                painter.strokeColor = SpotFireColor;
+                painter.fillColor = SpotFireColor;
                 painter.lineWidth = 2f;
                 foreach (Vector3 spot in brands.SpotFires)
                 {
                     double age = now - spot.z;
                     if (age < 0.0 || age > Firebrands.RingSeconds) continue;
+                    Vector2 at = toPanel(new Vector2(spot.x, spot.y));
                     painter.BeginPath();
-                    painter.Arc(toPanel(new Vector2(spot.x, spot.y)), inset ? 5f : 9f, 0f, 360f);
+                    painter.Arc(at, inset ? 5f : 9f, 0f, 360f);
                     painter.Stroke();
+                    painter.BeginPath();
+                    painter.Arc(at, inset ? 1.5f : 3f, 0f, 360f);
+                    painter.Fill();
                 }
             }
             foreach (Resource r in _suppression.Resources)

@@ -40,7 +40,7 @@ The requirements below apply to the terrain shader.
 
 ## Overlays
 
-The Control Panel selects one Overlay or none. Each scalar Overlay uses the same perceptual color map, stored as a 256 x 1 lookup texture. The Fuel model Overlay uses a categorical palette.
+The Control Panel selects one Overlay or none. Each scalar Overlay uses the same perceptual color map, stored as a 256 x 1 lookup texture. The Fuel model Overlay uses the colors of LANDFIRE for FBFM13, which are fixed (decision D52 in `decisions.md`).
 
 | Overlay | Source | Range |
 |---|---|---|

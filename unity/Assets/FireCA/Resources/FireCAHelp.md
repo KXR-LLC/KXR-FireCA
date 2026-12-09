@@ -152,7 +152,7 @@ The "Map" group on the Display tab of the Control Panel has the controls below.
 - The Map Overlay opacity sets the strength of the data layer.
 - Four switches show and hide the contour lines, the Ghost Run outlines, the Surface Wind arrows, and the map furniture. The switch of the map furniture has the label "Scale bar, north arrow, pointer readout".
 
-While the Map View is the Main View, the legend at the bottom left has the part "MAP SYMBOLS". The part shows the fire perimeter, the flaming cells, and the burned cells. In Lesson Mode it also shows the Spot Fire ring, the Fireline, the Fireline that the fire crossed, the retardant, and the water.
+While the Map View is the Main View, the legend at the bottom left has the part "MAP SYMBOLS". The part shows the fire perimeter, the flaming cells, and the burned cells. In Lesson Mode it also shows the Spot Fire symbol, the Fireline, the Fireline that the fire crossed, the retardant, and the water.
 
 The contour lines have a thin line each 20 m and a thicker line each 100 m.
 
@@ -210,7 +210,7 @@ An Overlay colors the terrain with one data layer. The legend at the bottom left
 
 | Overlay | Shows |
 |---|---|
-| Fuel model | The 13 fuel models and the cells that cannot burn |
+| Fuel model | The 13 fuel models and the cells that cannot burn, in the colors of LANDFIRE. The colors are fixed. |
 | Fuel moisture | The 1-h fuel moisture of each cell |
 | Rate of spread | The head rate of spread that a fire has, or would have, in each cell |
 | Flame length | The head flame length that a fire has, or would have, in each cell |
@@ -500,7 +500,7 @@ A Firebrand is a burning particle that the fire throws up and the wind carries. 
 - The wind carries each Firebrand. A stronger wind carries a Firebrand farther.
 - A landing starts a Spot Fire with the probability of ignition. The probability is high on warm, dry, sunlit fuel and low on moist or shaded fuel. Retardant and water lower the probability.
 - The 3D view draws each Firebrand as a bright streak. A Firebrand flies for a few seconds, so the streaks are easiest to see at a time scale of 1.
-- The Map View draws a ring at each new Spot Fire for 5 minutes of the Sim Clock.
+- The Map View draws a red ring with a dot at its center at each new Spot Fire for 5 minutes of the Sim Clock. The symbol is the Spot Fire symbol of the NWCG map standard PMS 936.
 
 The "Firebrands" group on the tab "Weather, Wind, Fire" has a switch and the "Firebrand rate" slider. A rate of 0 launches no Firebrand, and a rate of 4 launches four times the default count. The Stats HUD shows the count of Firebrands in flight and the count of Spot Fires.
 

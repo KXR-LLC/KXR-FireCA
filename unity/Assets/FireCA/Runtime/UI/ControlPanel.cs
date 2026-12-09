@@ -901,7 +901,8 @@ namespace FireCA
             {
                 for (int code = 1; code <= FuelCodes.FuelModelCount; code++)
                     _legend.Add(Swatch(Overlays.CategoricalColor(code), $"{code,2}  {FuelCodes.NameOf(code)}"));
-                _legend.Add(Swatch(Overlays.CategoricalNotBurnable, "Not burnable"));
+                foreach (int code in Overlays.NotBurnableCodes)
+                    _legend.Add(Swatch(Overlays.CategoricalColor(code), $"{code,2}  {FuelCodes.NameOf(code)}, does not burn"));
             }
             else
             {
@@ -960,7 +961,7 @@ namespace FireCA
             _legend.Add(Swatch(UiStyle.Hex(0x3A3A3A), MapSymbolNames[2]));
             if (_app.LessonMode)
             {
-                _legend.Add(Swatch(UiStyle.Alert, MapSymbolNames[3], SwatchShape.Ring));
+                _legend.Add(Swatch(SuppressionUi.SpotFireColor, MapSymbolNames[3], SwatchShape.RingDot));
                 _legend.Add(Swatch(SuppressionUi.FirelineColor, MapSymbolNames[4], SwatchShape.Line));
                 _legend.Add(Swatch(UiStyle.Alert, MapSymbolNames[5], SwatchShape.Line));
                 _legend.Add(Swatch(SuppressionUi.RetardantColor, MapSymbolNames[6]));
@@ -1002,19 +1003,30 @@ namespace FireCA
             return texture;
         }
 
-        enum SwatchShape { Box, Line, Ring }
+        enum SwatchShape { Box, Line, Ring, RingDot }
 
         static VisualElement Swatch(Color color, string text, SwatchShape shape = SwatchShape.Box)
         {
             var row = UiStyle.Box("fc-swatch-row");
             var box = UiStyle.Box("fc-swatch");
-            if (shape == SwatchShape.Ring)
+            if (shape == SwatchShape.Ring || shape == SwatchShape.RingDot)
             {
                 box.style.borderTopWidth = box.style.borderBottomWidth = box.style.borderLeftWidth = box.style.borderRightWidth = 2;
                 box.style.borderTopColor = box.style.borderBottomColor = box.style.borderLeftColor = box.style.borderRightColor = color;
                 box.style.borderTopLeftRadius = box.style.borderTopRightRadius = box.style.borderBottomLeftRadius = box.style.borderBottomRightRadius = 6;
             }
             else box.style.backgroundColor = color;
+            if (shape == SwatchShape.RingDot)
+            {
+                // The symbol "Hot Spot - Spot Fire" of NWCG PMS 936: a ring with a dot at its center.
+                box.style.alignItems = Align.Center;
+                box.style.justifyContent = Justify.Center;
+                var dot = new VisualElement();
+                dot.style.width = dot.style.height = 4;
+                dot.style.backgroundColor = color;
+                dot.style.borderTopLeftRadius = dot.style.borderTopRightRadius = dot.style.borderBottomLeftRadius = dot.style.borderBottomRightRadius = 2;
+                box.Add(dot);
+            }
             if (shape == SwatchShape.Line)
             {
                 box.style.height = 3;

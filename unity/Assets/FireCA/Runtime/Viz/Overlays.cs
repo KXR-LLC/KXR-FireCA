@@ -273,11 +273,16 @@ namespace FireCA
             return new Color(Mathf.Clamp01(c.x), Mathf.Clamp01(c.y), Mathf.Clamp01(c.z), 1f);
         }
 
+        // The colors of LANDFIRE for FBFM13, from the attribute file LF2025_FBFM13.csv of landfire.gov
+        // (docs/decisions.md, decision D52). The palette is fixed.
         static readonly Color32[] CategoricalModels =
         {
-            Hex(0xFFE066), Hex(0xA8D65C), Hex(0xF5A623), Hex(0xD0021B), Hex(0xF26BA0), Hex(0x9B59B6), Hex(0x5B3A9E),
-            Hex(0x1B7F3B), Hex(0x3CC4B0), Hex(0x0B5A44), Hex(0x4A90E2), Hex(0x2C5AA0), Hex(0x7B4A12),
+            Hex(0xFFFFBE), Hex(0xFFFF00), Hex(0xE6C50B), Hex(0xFFD37F), Hex(0xFFAA66), Hex(0xCDAA66), Hex(0x897044),
+            Hex(0xD3FFBE), Hex(0x70A800), Hex(0x267300), Hex(0xE8BEFF), Hex(0x7A8EF5), Hex(0xC500FF),
         };
+
+        /// <summary>The fuel codes that do not burn, in the order of the legend.</summary>
+        public static readonly int[] NotBurnableCodes = { FuelCodes.Urban, FuelCodes.SnowOrIce, FuelCodes.Agriculture, FuelCodes.Water, FuelCodes.Barren };
 
         static readonly Color32[] NaturalModels =
         {
@@ -290,8 +295,19 @@ namespace FireCA
         static Color32 Hex(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
 
         /// <summary>The color of a fuel code in the Fuel model Overlay.</summary>
-        public static Color32 CategoricalColor(int code) =>
-            FuelCodes.IsBurnable(code) ? CategoricalModels[code - 1] : CategoricalNotBurnable;
+        public static Color32 CategoricalColor(int code)
+        {
+            if (FuelCodes.IsBurnable(code)) return CategoricalModels[code - 1];
+            switch (code)
+            {
+                case FuelCodes.Urban: return Hex(0x84008A);
+                case FuelCodes.SnowOrIce: return Hex(0x9FA1F0);
+                case FuelCodes.Agriculture: return Hex(0xE973FF);
+                case FuelCodes.Water: return Hex(0x0000FF);
+                case FuelCodes.Barren: return Hex(0xBFBFBF);
+                default: return CategoricalNotBurnable;
+            }
+        }
 
         /// <summary>The natural color of a fuel code.</summary>
         public static Color32 NaturalColor(int code)
