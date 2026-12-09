@@ -542,6 +542,8 @@ namespace FireCA
                 if (p != null)
                 {
                     showMain = MainScreenPosition(p, out main);
+                    // The pin of a Probe that the user drags follows the pointer.
+                    if (Dragging && p == _dragProbe) { main = _dragPointer; showMain = true; }
                     if (_view.InsetVisible)
                     {
                         if (mapIsMain) showInset = CameraScreenPosition(p, out small);
@@ -585,22 +587,65 @@ namespace FireCA
             if (keyboard != null && keyboard.deleteKey.wasPressedThisFrame && Selected != null && (_tools == null || _tools.Selected == null))
                 Remove(Selected);
 
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+            if (mouse != null)
+                HandlePointer(mouse.position.ReadValue(), mouse.leftButton.wasPressedThisFrame, mouse.leftButton.isPressed, mouse.leftButton.wasReleasedThisFrame);
+            _costWindowMs += _watch.Elapsed.TotalMilliseconds;
+        }
+
+        // ---- the pointer: select, place, and drag (docs/decisions.md, decision D51) ----
+
+        /// <summary>The distance that the pointer moves with the button down before a press on a pin is a drag, pixels.</summary>
+        public const float DragThresholdPx = 6f;
+
+        Probe _dragProbe;
+        Vector2 _dragStart, _dragPointer;
+
+        /// <summary>The Probe that the user drags, or null.</summary>
+        public Probe Dragged => Dragging ? _dragProbe : null;
+        /// <summary>True while the user drags a pin.</summary>
+        public bool Dragging { get; private set; }
+
+        /// <summary>
+        /// Takes the state of the pointer in one frame. A press on a pin selects the Probe. A drag of the pin and a
+        /// release over the terrain move the Probe to that place, which clears its samples. With the Probe tool on,
+        /// a press on the terrain places a Probe. The positions are screen pixels with the origin at the bottom left.
+        /// </summary>
+        public void HandlePointer(Vector2 pointer, bool pressed, bool held, bool released)
+        {
+            if (pressed)
             {
-                Vector2 pointer = mouse.position.ReadValue();
+                Dragging = false;
+                _dragProbe = null;
                 bool blocked = _app.PointerBlocked != null && _app.PointerBlocked(pointer);
                 if (!blocked)
                 {
-                    // A click on a pin selects the Probe. With the Probe tool on, a click on the terrain places a Probe.
                     Probe hit = null;
                     foreach (Probe p in _slots)
                         if (p != null && MainScreenPosition(p, out Vector2 at) && Vector2.Distance(at, pointer) < 14f) hit = p;
-                    if (hit != null) { Select(hit); SetPanelOpen(true); }
+                    if (hit != null)
+                    {
+                        Select(hit);
+                        SetPanelOpen(true);
+                        _dragProbe = hit;
+                        _dragStart = pointer;
+                    }
                     else if (ToolOn && _app.PickTerrain != null && _app.PickTerrain(pointer, out Vector3 world))
                         Place(new Vector2(world.x, world.z));
                 }
             }
-            _costWindowMs += _watch.Elapsed.TotalMilliseconds;
+            if (_dragProbe == null) return;
+            if (_slots[_dragProbe.Index] != _dragProbe) { _dragProbe = null; Dragging = false; return; }
+            _dragPointer = pointer;
+            if (held && !Dragging && Vector2.Distance(pointer, _dragStart) > DragThresholdPx) Dragging = true;
+            if (released || !held)
+            {
+                // A release over a panel or outside the terrain leaves the Probe at its place.
+                bool blocked = _app.PointerBlocked != null && _app.PointerBlocked(pointer);
+                if (Dragging && !blocked && _app.PickTerrain != null && _app.PickTerrain(pointer, out Vector3 world))
+                    PlaceAt(_dragProbe.Index, new Vector2(world.x, world.z));
+                _dragProbe = null;
+                Dragging = false;
+            }
         }
 
         void LateUpdate()

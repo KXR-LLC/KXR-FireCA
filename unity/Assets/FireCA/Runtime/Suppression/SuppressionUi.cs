@@ -273,6 +273,7 @@ namespace FireCA
             // The Resource Panel, at the right edge of the screen, under the Stats HUD.
             _panel = UiStyle.Box("fc-card", "fc-resource-panel");
             _panel.name = "resource-panel";
+            UiSlide.Attach(_panel, true);
             var head = UiStyle.Row("fc-between", "fc-probe-head");
             head.Add(UiStyle.Text_("RESOURCES", "fc-caps"));
             _scoreButton = new UiButton("Score Card", () => { if (HasScore) OpenScoreCard(false); }) { name = "plan-score-open" };

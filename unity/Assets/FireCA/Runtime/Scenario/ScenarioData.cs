@@ -55,6 +55,14 @@ namespace FireCA
             return true;
         }
 
+        /// <summary>
+        /// A world position as text: the latitude and the longitude for a Scenario with a georeference, and East and
+        /// North in meters from the corner of the Scenario otherwise.
+        /// </summary>
+        public string PositionText(double xM, double zM) => TryLatLon(xM, zM, out double latitude, out double longitude)
+            ? Geo.Format(latitude, longitude)
+            : $"East {xM:F0} m   North {zM:F0} m";
+
         /// <summary>Optional. The Resources of the Scenario (docs/07-suppression-spotting.md, "Scenario fields").</summary>
         public ResourcesData resources = new ResourcesData();
 

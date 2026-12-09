@@ -39,6 +39,7 @@ namespace FireCA
             Root = UiStyle.Box("fc-card", "fc-probe-panel");
             Root.name = "probe-panel";
             Root.style.display = DisplayStyle.None;
+            UiSlide.Attach(Root, false);
 
             var head = UiStyle.Row("fc-between", "fc-probe-head");
             var chips = UiStyle.Row();
@@ -73,7 +74,7 @@ namespace FireCA
             Root.Add(body);
 
             body.Add(UiStyle.Caption("Place"));
-            _position = UiStyle.Readout(body, "X and Z");
+            _position = UiStyle.Readout(body, "Position");
             _elevation = UiStyle.Readout(body, "Elevation");
             _slope = UiStyle.Readout(body, "Slope");
             _aspect = UiStyle.Readout(body, "Aspect");
@@ -157,7 +158,10 @@ namespace FireCA
             }
             if (selected == null) return;
 
-            _position.text = $"{selected.World.x:F0} m, {selected.World.y:F0} m";
+            ScenarioFiles scenario = FireCAApp.Instance != null ? FireCAApp.Instance.Scenario : null;
+            _position.text = scenario != null && scenario.Data != null
+                ? scenario.Data.PositionText(selected.World.x, selected.World.y)
+                : $"East {selected.World.x:F0} m   North {selected.World.y:F0} m";
             ProbeReading r = selected.Reading;
             if (r == null)
             {

@@ -26,6 +26,8 @@ namespace FireCA
         public const string Minus = "M5 12 L19 12";
         public const string Plus = "M5 12 L19 12 M12 5 L12 19";
         public const string ChevronDown = "M6 9 L12 15 L18 9";
+        public const string ChevronLeft = "M15 6 L9 12 L15 18";
+        public const string ChevronRight = "M9 6 L15 12 L9 18";
         // The icons of milestone M10 (docs/decisions.md, decision D36).
         public const string Swap = "M4 8 L18 8 M14 4 L18 8 L14 12 M20 16 L6 16 M10 12 L6 16 L10 20";
         public const string Inset = "M3 5 L21 5 L21 19 L3 19 Z M13 12 L19 12 L19 17 L13 17 Z";

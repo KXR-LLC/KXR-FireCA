@@ -213,7 +213,7 @@ The Probe Panel sits at the left edge of the screen, under the Tool Bar. The Pro
 
 | Group | Readout |
 |---|---|
-| Place | X and Z, elevation, slope in percent, aspect as a compass point |
+| Place | Position (latitude and longitude, or East and North in meters for a Scenario with no georeference), elevation, slope in percent, aspect as a compass point |
 | Fuel | Fuel code and name, fuel bed depth, dead moisture of extinction |
 | Moisture | 1-h, 10-h, 100-h, and live fuel moisture in percent, and the Treatment of the cell |
 | Weather | Air temperature, relative humidity, insolation, and "sun" or "shade" |

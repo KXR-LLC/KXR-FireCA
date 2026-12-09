@@ -194,6 +194,12 @@
 .fc-panel-title { font-size: 18px; }
 .fc-close { width: 32px; height: 32px; border-radius: 4px; align-items: center; justify-content: center; }
 .fc-close:hover { background-color: #17304A; }
+/* The slide tab of a panel at an edge of the screen (docs/decisions.md, decision D51) */
+.fc-slides { transition-property: translate; transition-duration: 0.18s; }
+.fc-slide-tab { position: absolute; top: 10px; width: 16px; height: 44px; background-color: rgba(15, 32, 50, 0.94); border-width: 1px; border-color: #2E4C6B; align-items: center; justify-content: center; }
+.fc-slide-tab:hover { background-color: #17304A; }
+.fc-slide-tab--left { left: 100%; border-left-width: 0; border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
+.fc-slide-tab--right { right: 100%; border-right-width: 0; border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
 .fc-columns { flex-direction: row; padding-left: 20px; padding-right: 20px; padding-top: 16px; padding-bottom: 20px; }
 .fc-column { flex-grow: 1; flex-basis: 0; }
 .fc-column-gap { width: 28px; }

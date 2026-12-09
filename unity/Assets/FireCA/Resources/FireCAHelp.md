@@ -43,6 +43,7 @@ The list on the left holds the topics of this document. The F1 key and the help 
 ## Panels that you can close
 
 - The Control Panel, the Graph Panel, the Score Card, and the Help Panel each have a close button at the top right.
+- The Control Panel, the Probe Panel, the Stats HUD, and the Resource Panel each have a slide tab, a small tab with an arrow at the side of the panel. A click on the slide tab slides the panel off the screen. The slide tab stays, and a second click brings the panel back.
 - The Probe Panel has a close button at the top right. A click on a Probe pin or on the Probe toggle of the Tool Bar opens the Probe Panel again. A new Probe also opens it.
 - The Resource Panel is on show only while Lesson Mode is on, because the Resources work in Lesson Mode only.
 - The Inset toggle of the Tool Bar hides and shows the Inset.
@@ -138,6 +139,7 @@ The Map View is a map of the Scenario with north at the top. The Map View shows 
 | Drag with the right mouse button | Moves the map |
 | Double click with no active tool | Moves the look-at point of the 3D camera |
 | Click on a Probe pin | Selects the Probe |
+| Drag of a Probe pin | Moves the Probe |
 | Click on a Resource icon | Selects the Resource |
 
 The map furniture at the bottom left shows a north arrow, a scale bar, and the values at the pointer: the latitude and the longitude in decimal degrees, the elevation, the slope, and the fuel model. A Scenario with no place on the Earth gives East and North in meters from its corner. A wedge shows the position and the view direction of the 3D camera.
@@ -292,6 +294,7 @@ A Probe is a pin at one cell of the terrain. A Probe answers the question "why d
 
 - Select the Probe toggle and click the terrain in either view. Each click places the next free Probe.
 - With four Probes, a click moves the selected Probe.
+- A drag of a pin moves that Probe to another place. The move clears the samples of the Probe.
 - A click on a pin, or on a letter in the head of the Probe Panel, selects a Probe.
 - The Delete key removes the selected Probe.
 

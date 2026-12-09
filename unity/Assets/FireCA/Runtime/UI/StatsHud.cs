@@ -46,6 +46,7 @@ namespace FireCA
             var hud = UiStyle.Box("fc-card", "fc-hud");
             hud.name = "stats-hud";
             root.Add(hud);
+            UiSlide.Attach(hud, true);
             _tabs = new UiTabs { name = "stats-tabs" };
             hud.Add(_tabs);
 

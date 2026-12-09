@@ -1228,3 +1228,30 @@ The benchmark of the Windows player of release 0.6.1 at 2560 x 1440 on one RTX 5
 - The start time is a solar time. The app has no time zone and no daylight saving time.
 - The sky of the 3D view with the switch off was not checked on a screen at night.
 - `synthetic-canyon-01` and `test-canyon-512` have no georeference.
+
+## D51: The slide tab of the panels, and the drag of a Probe
+
+**Question.** Group E of the review of release 0.6.1 (`review-2026-12.md`) has three points. A panel with a close button goes away, and the user must know which button brings it back. The Stats HUD and the Resource Panel cannot leave the screen at all. A placed Probe cannot move by a drag. The reviewer also asked that the other view stays in a corner. What does the app change?
+
+**Answer.**
+
+1. The Control Panel, the Probe Panel, the Stats HUD, and the Resource Panel each have a slide tab on the side that faces the screen. A click on the slide tab slides the panel off the screen at its edge, and the slide tab stays on the screen. A second click slides the panel back. `UiSlide` holds the control.
+2. A panel that is off the screen keeps its content and its state. The place of the panel is free for the pointer.
+3. The gear button brings the Control Panel back when the Control Panel is off the screen.
+4. The close buttons stay. The close button of the Control Panel and the gear button do the same thing, and the close button of the Probe Panel is the subject of decision D41. The removal of the close buttons is an open point for the reviewer.
+5. The Inset does not change. The Inset is on at startup and shows the other view in the bottom right corner. The Inset toggle of the Tool Bar still hides it.
+6. A press on a Probe pin and a move of more than 6 pixels start a drag. The pin follows the pointer. A release over the terrain moves the Probe to that cell. The Probe keeps its letter, and the move clears its samples, as each move of a Probe does. A release over a panel or off the terrain leaves the Probe at its place.
+7. A click on a pin with no move selects the Probe, as before.
+8. The Probe Panel gives the position of the Probe as latitude and longitude for a Scenario with a georeference (decision D50). The row has the name "Position".
+9. While the Probe Panel is on show, the legend sits to the right of it. Before, the two panels covered each other at the bottom left of the screen.
+
+**Reason.** A slide tab stays where the panel was, so the user sees how to bring the panel back. The Stats HUD covers the top right of the view, and a user who studies the fire there needs that place. A drag is the direct way to move a pin.
+
+**Results.** The PlayMode tests in `PanelAndProbeTests.cs` cover the slide tab and the drag. The Stats HUD leaves the screen, its slide tab stays, and its place does not take the pointer. A drag on the Map View moves Probe A to the cell under the pointer within one cell.
+
+**Open points.**
+
+- The Help Panel, the Graph Panel, the Score Cards, and the legend have no slide tab.
+- The drag of a Probe was tested on the Map View only. The code is the same for the 3D view.
+- The slide tab was not tried with a real mouse in a standalone player.
+- The slide tab of the Stats HUD sits next to the last button of the Tool Bar at a width of 1920 pixels.

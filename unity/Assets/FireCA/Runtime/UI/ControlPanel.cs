@@ -113,6 +113,8 @@ namespace FireCA
         {
             // The Control Panel and the Help Panel use the same place, so one closes the other.
             if (open) SetHelpOpen(false);
+            // The gear button brings a panel that is off the screen back (decision D51).
+            if (open) UiSlide.Set(_panel, false);
             _panel.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
             _gear.SetValueWithoutNotify(open);
         }
@@ -366,6 +368,7 @@ namespace FireCA
             _panel.name = "control-panel";
             _panel.style.display = DisplayStyle.None;
             root.Add(_panel);
+            UiSlide.Attach(_panel, false);
 
             var head = UiStyle.Box("fc-panel-head");
             head.Add(UiStyle.Text_("Control Panel", "fc-bold", "fc-panel-title"));
@@ -849,6 +852,20 @@ namespace FireCA
             root.Add(_legend);
         }
 
+        /// <summary>The left edge of the legend while the Probe Panel is on show at the left edge of the screen, pixels.</summary>
+        public const float LegendLeftBesideProbePanelPx = 396f;
+        VisualElement _probePanel;
+
+        // The Probe Panel reaches down to the legend, so the legend moves to the right of it (decision D51).
+        void PlaceLegend()
+        {
+            if (_legend == null || _legend.panel == null) return;
+            _probePanel ??= _legend.panel.visualTree.Q<VisualElement>("probe-panel");
+            bool beside = _probePanel != null && _probePanel.resolvedStyle.display == DisplayStyle.Flex && !UiSlide.IsAway(_probePanel);
+            float left = beside ? LegendLeftBesideProbePanelPx : 16f;
+            if (_legend.style.left.keyword != StyleKeyword.Undefined || _legend.style.left.value.value != left) _legend.style.left = left;
+        }
+
         void RefreshLegend()
         {
             if (_legend == null || _app == null) return;
@@ -1120,6 +1137,7 @@ namespace FireCA
             _overlayList.SetValueWithoutNotify(selected);
             if (_legendOverlay != MainOverlayKey) RefreshLegend();
             if (_arrivalEnd != null) _arrivalEnd.text = ArrivalEndText();
+            PlaceLegend();
             if (_tools != null)
                 foreach (var (tool, toggle) in _toolToggles) toggle.SetValueWithoutNotify(_tools.ActiveTool == tool);
             if (_unitSwitch != null) _unitSwitch.SetValueWithoutNotify(!Units.IsSI);

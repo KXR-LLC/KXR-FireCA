@@ -136,7 +136,7 @@ The Map View is the top-down map of the Scenario. `06-instruction-tools.md` hold
 
 `06-instruction-tools.md` holds the requirements of the Probe, and decision D37 in `decisions.md` holds the design of milestone M11.
 
-1. While the Probe tool is on, a click on the terrain places the next free Probe, in the order A, B, C, D. With four Probes, a click moves the selected Probe. Both views draw each Probe as a pin with its letter and its color.
+1. While the Probe tool is on, a click on the terrain places the next free Probe, in the order A, B, C, D. With four Probes, a click moves the selected Probe. A drag of a pin moves that Probe (decision D51 in `decisions.md`). Both views draw each Probe as a pin with its letter and its color.
 2. The Probe Panel sits at the left edge of the screen, under the Tool Bar, while at least one Probe exists. The Probe Panel shows the selected Probe in seven groups: Place, Fuel, Moisture, Weather, Wind, Fire behavior, and State. The Probe Panel updates four times per second. The close button of the Probe Panel hides the panel and keeps the Probes. A click on a Probe pin, a click on the Probe toggle, and a new Probe open the panel again (decision D41).
 3. The Fire behavior group has a spread budget bar and a compass with three arrows: the wind in blue, the upslope direction in white, and the head direction in orange.
 4. The Graph Panel sits at the bottom of the screen, between the Probe Panel and the Inset. The Graph Panel is closed at startup, and the "Graphs" button of the Probe Panel opens it. The Graph Panel has three strip charts with one time axis, a span list (1 h, 6 h, 24 h), and the "Export CSV" button.
