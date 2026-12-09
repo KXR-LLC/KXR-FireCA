@@ -154,7 +154,7 @@ In Lesson Mode, the Step Scheduler runs a fixed schedule in place of the steps a
 5. Run the Resource update and the firebrand update (`07-suppression-spotting.md`).
 6. Add `dtWind` to the Sim Clock.
 
-After the Ticks of a frame, the app waits for the GPU. Lesson Mode is on at startup.
+After the Ticks of a frame, the app waits for the GPU. Lesson Mode is off at startup (decision D53 in `decisions.md`).
 
 ## Fixed Decisions
 

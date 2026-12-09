@@ -39,6 +39,7 @@ namespace FireCA
         public const string FireSize = "M12 6 C12 9 15.5 10.5 15.5 14 C15.5 16.5 14 18 12 18 C10 18 8.5 16.5 8.5 14.5 C8.5 13 9.5 12 10 11 C10.5 12 11 12.5 11.5 12.5 C11.8 10.5 11 8.5 12 6 Z M3 7 L3 3 L7 3 M17 3 L21 3 L21 7 M21 17 L21 21 L17 21 M7 21 L3 21 L3 17";
         public const string Pin = "M12 21 C12 21 5 14 5 9.5 C5 5.9 8.1 3 12 3 C15.9 3 19 5.9 19 9.5 C19 14 12 21 12 21 Z M14.5 9.5 C14.5 10.9 13.4 12 12 12 C10.6 12 9.5 10.9 9.5 9.5 C9.5 8.1 10.6 7 12 7 C13.4 7 14.5 8.1 14.5 9.5 Z";
         public const string OrderMove = "M4 18 L14 8 M9 7 L15 7 L15 13 M18 18 L20 18 M12 18 L14 18";
+        public const string FuelBreak = "M3 8 L21 8 M3 16 L21 16 M6 12 L8 12 M11 12 L13 12 M16 12 L18 12";
         public const string OrderFireline = "M3 17 L8 9 L13 15 L21 6 M3 21 L21 21";
         public const string OrderDrop = "M3 8 L14 8 L18 5 L21 5 L19 8 L21 11 L14 11 Z M7 14 L6 19 M11 14 L11 20 M15 14 L16 19";
         public const string Predict = "M5 14 C3 9 8 4 13 5 C19 6 22 11 19 16 C16 21 8 20 5 14 Z M12 9 L12 13 L15 15";

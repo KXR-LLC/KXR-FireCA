@@ -269,6 +269,8 @@ namespace FireCA
             if (_suppression != null)
             {
                 _measureGroup.Add(UiStyle.Box("fc-bar-rule"));
+                // The fuel break tool needs no Resource and no Lesson Mode (decision D53).
+                AddOrderTool(OrderTool.FuelBreak, UiIcon.FuelBreak, "fuel-break", "Fuel break: click each point of a line on the map. A double click ends the line. The break is in place at once, with no Resource.");
                 AddOrderTool(OrderTool.Place, UiIcon.Pin, "order-place", "Place: click the map to put the selected Resource on the ground. Lesson Mode only.");
                 AddOrderTool(OrderTool.Move, UiIcon.OrderMove, "order-move", "Move: click each point of the way for the selected Resource. A double click ends the line.");
                 AddOrderTool(OrderTool.Fireline, UiIcon.OrderFireline, "order-fireline", "Build Fireline: click each point of the line for the selected hand crew or dozer. A double click ends the line.");
@@ -314,7 +316,7 @@ namespace FireCA
         /// <summary>The Overlay of the Main View: the Map Overlay, or the Overlay of the 3D view.</summary>
         OverlayInfo MainOverlay => _map != null && _map.MapIsMain ? _map.MapOverlay : _app.Overlays.Selected;
         string MainOverlayKey => (_map != null && _map.MapIsMain ? "map:" : "") + (MainOverlay != null ? MainOverlay.Name : Overlays.NoneName)
-            + (_app != null && _app.LessonMode ? ":lesson" : "") + (_map != null && _map.WindArrowsVisible ? ":arrows" : "");
+            + (_app != null && _app.LessonMode ? ":lesson" : "") + (_app != null && _app.Spread != null && _app.Spread.TreatmentOn ? ":treatment" : "") + (_map != null && _map.WindArrowsVisible ? ":arrows" : "");
 
         // ---- Annotations group ----
 
@@ -460,6 +462,12 @@ namespace FireCA
             columns[0].Add(UiButton.RowOf(
                 new UiButton("Load", () => { if (!string.IsNullOrEmpty(_scenarioList.Value)) _app.LoadScenario(_scenarioList.Value); }, true),
                 new UiButton("Reset", () => _app.ResetScenario())));
+            if (FindFirstObjectByType<Suppression>() is Suppression suppression)
+            {
+                var clear = new UiButton("Clear Treatment", () => suppression.ClearTreatment()) { name = "clear-treatment-tools" };
+                UiTip.Set(clear, "Removes each fuel break, each Fireline, the retardant, and the water from the terrain. The fire does not change.");
+                columns[0].Add(clear);
+            }
             // The start of a run (decision D50). The values take effect at the next reset.
             _startDay = Slider(columns[0], "Start date", "start-day", 1f, 365f, _app.StartDay ?? _app.ScenarioStartDay,
                 v => DayOfYearText(Mathf.RoundToInt(v)), v => { _app.SetStart(Mathf.RoundToInt(v), _app.StartHour); RefreshScenario(); }, 1f);
@@ -959,6 +967,12 @@ namespace FireCA
             if (_map.WindArrowsVisible) AddWindArrows();
             _legend.Add(Swatch(UiStyle.Fire, MapSymbolNames[1]));
             _legend.Add(Swatch(UiStyle.Hex(0x3A3A3A), MapSymbolNames[2]));
+            // A fuel break is a Fireline, so its rows are on show with a Treatment and no Lesson Mode (decision D53).
+            if (!_app.LessonMode && _app.Spread != null && _app.Spread.TreatmentOn)
+            {
+                _legend.Add(Swatch(SuppressionUi.FirelineColor, "Fuel break", SwatchShape.Line));
+                _legend.Add(Swatch(UiStyle.Alert, "Fuel break that the fire crossed", SwatchShape.Line));
+            }
             if (_app.LessonMode)
             {
                 _legend.Add(Swatch(SuppressionUi.SpotFireColor, MapSymbolNames[3], SwatchShape.RingDot));
@@ -1164,7 +1178,13 @@ namespace FireCA
                 }
             }
             if (_suppression != null && _suppression.Ui != null)
-                foreach (var (tool, toggle) in _orderToggles) toggle.SetValueWithoutNotify(_suppression.Ui.Tool == tool);
+                foreach (var (tool, toggle) in _orderToggles)
+                {
+                    toggle.SetValueWithoutNotify(_suppression.Ui.Tool == tool);
+                    // The Order tools need a Resource, so they are on show in Lesson Mode only (decision D53).
+                    DisplayStyle show = tool == OrderTool.FuelBreak || _app.LessonMode ? DisplayStyle.Flex : DisplayStyle.None;
+                    if (toggle.style.display != show) toggle.style.display = show;
+                }
             if (_probeTool != null) _probeTool.SetValueWithoutNotify(_probes.ToolOn);
             if (_lessonSwitch != null) _lessonSwitch.SetValueWithoutNotify(_app.LessonMode);
             RefreshSnapshotStatus();

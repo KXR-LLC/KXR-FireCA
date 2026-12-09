@@ -232,6 +232,7 @@ namespace FireCA
             SpotFires = 0;
             _off = false;
             _nextOrderId = 1;
+            FuelBreakCount = 0;
             ApplySettings();
             Ui?.OnScenarioChanged();
             Changed?.Invoke();
@@ -353,6 +354,7 @@ namespace FireCA
                 case LessonAction.OrderDrop: AddOrder(r, OrderKind.Drop, points, Mathf.RoundToInt(a.a)); return true;
                 case LessonAction.OrderCancel: Cancel(r, Mathf.RoundToInt(a.a)); return true;
                 case LessonAction.ClearTreatment: ClearTreatment(); return true;
+                case LessonAction.FuelBreak: BuildFuelBreak(points); return true;
                 default: return false;
             }
         }
@@ -618,6 +620,26 @@ namespace FireCA
         }
 
         double _tickEndS;
+
+        /// <summary>
+        /// Builds a fuel break along a line at once, at the Sim Clock time of the call, with no Resource and no travel
+        /// (docs/decisions.md, decision D53). A fuel break is a Fireline of the dozer type. The call works with
+        /// Lesson Mode on or off. Returns the length of the line along the ground, m, or 0 when nothing was built.
+        /// </summary>
+        public double BuildFuelBreak(IReadOnlyList<Vector2> points)
+        {
+            if (points == null || points.Count < 2 || suppressionCompute == null || _app == null || _app.Scenario == null) return 0.0;
+            var flat = new float[points.Count * 2];
+            for (int k = 0; k < points.Count; k++) { flat[2 * k] = points[k].x; flat[2 * k + 1] = points[k].y; }
+            _app.RecordAction(LessonAction.FuelBreak, -1, flat);
+            BuildLineNow(points, true);
+            FuelBreakCount++;
+            Notify();
+            return SurfaceLength(points);
+        }
+
+        /// <summary>The number of fuel breaks that the user built since the last load or reset of the Scenario.</summary>
+        public int FuelBreakCount { get; private set; }
 
         /// <summary>
         /// Writes a Fireline along a line at once, with no Resource. The tests and the tools of a Scenario author

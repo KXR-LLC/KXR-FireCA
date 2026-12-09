@@ -175,10 +175,10 @@ namespace FireCA
 
         // ---- Lesson Mode (docs/06-instruction-tools.md) ----
 
-        /// <summary>The Lesson Mode setting at the start of the scene. The tests of M1 to M11 set false.</summary>
+        /// <summary>The Lesson Mode setting at the start of the scene. Lesson Mode is off at startup (decision D53).</summary>
         /// <summary>The Unit System at the start of the scene. The tests set SI.</summary>
         public static UnitSystem StartupUnitSystem = Units.Default;
-        public static bool StartupLessonMode = true;
+        public static bool StartupLessonMode = false;
 
         /// <summary>
         /// When true, the Step Scheduler runs the fixed schedule, so that a run is repeatable. A change of the
@@ -443,7 +443,9 @@ namespace FireCA
             Instance = this;
             // The benchmark of decision D25 measures the normal frame loop, so the benchmark starts with Lesson Mode
             // off. The argument "-lessonMode 0" does the same for a normal start.
-            _lessonMode = StartupLessonMode && CommandLine.Value("-firecaBench") == null && CommandLine.Value("-lessonMode") != "0";
+            // Lesson Mode is off at a normal start, and the argument "-lessonMode 1" turns it on (decision D53).
+            string lessonArgument = CommandLine.Value("-lessonMode");
+            _lessonMode = CommandLine.Value("-firecaBench") == null && lessonArgument != "0" && (StartupLessonMode || lessonArgument == "1");
             _firebrands = StartupFirebrands && CommandLine.Value("-firebrands") != "0";
             // The default Unit System is the US fire units at each start of the scene (decision D47).
             Units.Set(StartupUnitSystem);

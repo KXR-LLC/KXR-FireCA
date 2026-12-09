@@ -417,7 +417,7 @@ The equations give the values below for a sunlit cell.
 2. The Map View must draw a ring with a dot at its center at each new Spot Fire for 5 minutes of the Sim Clock. The symbol is "Hot Spot - Spot Fire" of NWCG PMS 936 (decision D52 in `decisions.md`).
 3. The Weather, Wind, Fire tab must have a "Firebrands" group with a switch and a "Firebrand rate" slider from 0 to 4 that multiplies `brandRate`.
 4. The Conditions tab of the Stats HUD must show the count of Firebrands in flight and the count of Spot Fires.
-5. The Firebrands switch must be on at startup.
+5. The Firebrands switch must be on at startup. The Firebrands run in Lesson Mode only, and Lesson Mode is off at startup, so a default run has no Firebrands (decision D53 in `decisions.md`).
 6. Every acceptance test of M1 to M13 must run with the Firebrands switch off.
 
 ## Known Approximations

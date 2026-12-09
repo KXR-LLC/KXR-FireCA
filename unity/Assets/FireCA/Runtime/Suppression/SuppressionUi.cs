@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace FireCA
 {
-    public enum OrderTool { None, Place, Move, Fireline, BurnOut, Drop }
+    public enum OrderTool { None, Place, Move, Fireline, BurnOut, Drop, FuelBreak }
 
     /// <summary>
     /// The Order tools, the Resource Panel, the plan Score Card, and the display of the Resources
@@ -122,8 +122,28 @@ namespace FireCA
         /// <summary>Gives the Order of the draft to the selected Resource.</summary>
         public Order CommitDraft()
         {
+            if (Tool == OrderTool.FuelBreak)
+            {
+                if (Draft.Count >= 2)
+                {
+                    double length = _suppression.BuildFuelBreak(new List<Vector2>(Draft));
+                    if (length > 0.0)
+                        Say($"Fuel break of {Units.Distance(length)} is in place at {Annotation.ClockTime(_app.Clock, _app.Clock.Seconds)}. Reset or \"Clear Treatment\" removes it.");
+                }
+                Draft.Clear();
+                return null;
+            }
             if (Selected == null || Draft.Count < 2 || Tool == OrderTool.None || Tool == OrderTool.Place) { Draft.Clear(); return null; }
+            OrderEstimate estimate = Tool == OrderTool.Drop ? default : _suppression.Estimate(Selected, KindOf(Tool), Draft);
             Order order = _suppression.AddOrder(Selected, KindOf(Tool), new List<Vector2>(Draft), Tool == OrderTool.Drop ? CoverageLevel : 0);
+            // The app says what happens to the Order (decision D53).
+            if (order == null) Say($"{Selected.Name} did not take the Order.");
+            else if (Tool == OrderTool.Drop)
+                Say($"{Selected.Name} has the Drop. The state \"Inbound\" in the Resource Panel shows the flight. The color on the map appears when the Drop lands.");
+            else if (!estimate.Possible)
+                Say($"{Selected.Name} has the Order and cannot finish it. {_suppression.ImpossibleReason(Selected)} Cancel the Order in the Resource Panel.");
+            else
+                Say($"{Selected.Name} has the Order: {ToolName(Tool)} of {Units.Distance(estimate.SurfaceM)}, complete at {Annotation.ClockTime(_app.Clock, estimate.CompleteS)}. The line appears on the map as the work goes on.");
             Draft.Clear();
             return order;
         }
@@ -134,10 +154,37 @@ namespace FireCA
             return minutes >= 60 ? $"{minutes / 60} h {minutes % 60:00} min" : $"{minutes} min";
         }
 
+        /// <summary>The time for which a message about an Order stays in the help text, s.</summary>
+        public const float MessageSeconds = 12f;
+        /// <summary>The last message about an Order or a fuel break, or "".</summary>
+        public string Message { get; private set; } = "";
+        float _messageUntil;
+
+        // The horizontal length of the draft line to the pointer, m.
+        double DraftLength()
+        {
+            double length = 0.0;
+            for (int k = 0; k + 1 < Draft.Count; k++) length += Vector2.Distance(Draft[k], Draft[k + 1]);
+            if (Draft.Count > 0) length += Vector2.Distance(Draft[Draft.Count - 1], PointerWorld);
+            return length;
+        }
+
+        void Say(string message)
+        {
+            Message = message;
+            _messageUntil = Time.unscaledTime + MessageSeconds;
+        }
+
         void RefreshHelp()
         {
             string text = "";
-            if (Tool != OrderTool.None)
+            if (Message.Length > 0 && Time.unscaledTime > _messageUntil) Message = "";
+            if (Message.Length > 0 && Draft.Count == 0) text = Message;
+            else if (Tool == OrderTool.FuelBreak)
+                text = Draft.Count == 0
+                    ? "Fuel break: click each point of the line. A double click ends the line. The break is in place at once, with no Resource. Esc stops the tool."
+                    : $"Fuel break of {Units.Distance(DraftLength())}. A double click ends the line. Esc stops the tool.";
+            else if (Tool != OrderTool.None)
             {
                 if (!_app.LessonMode) text = "The Resources work in Lesson Mode only.";
                 else if (Selected == null) text = "Select a Resource in the Resource Panel first.";
@@ -208,6 +255,12 @@ namespace FireCA
                     Select(r);
                     return;
                 }
+            }
+            if (Tool == OrderTool.FuelBreak)
+            {
+                if (doubleClick && Draft.Count >= 2) CommitDraft();
+                else if (!doubleClick) { Message = ""; Draft.Add(PointerWorld); }
+                return;
             }
             if (Tool == OrderTool.None || Selected == null) return;
             if (Tool == OrderTool.Place)
@@ -536,7 +589,7 @@ namespace FireCA
                     hasFrom = true;
                 }
             }
-            if (inset || Tool == OrderTool.None || Selected == null || Draft.Count == 0) return;
+            if (inset || Tool == OrderTool.None || Draft.Count == 0 || (Selected == null && Tool != OrderTool.FuelBreak)) return;
             // The Order that the user draws now.
             if (Tool == OrderTool.Drop)
             {
@@ -544,7 +597,7 @@ namespace FireCA
                     Selected.Type == ResourceType.Helicopter ? WaterColor : RetardantColor);
                 return;
             }
-            Color draft = Tool == OrderTool.Fireline ? FirelineColor : Tool == OrderTool.BurnOut ? UiStyle.Fire : UiStyle.Text;
+            Color draft = Tool == OrderTool.Fireline || Tool == OrderTool.FuelBreak ? FirelineColor : Tool == OrderTool.BurnOut ? UiStyle.Fire : UiStyle.Text;
             Vector2 last = Draft[0];
             for (int k = 1; k < Draft.Count; k++) { Dashed(painter, toPanel(last), toPanel(Draft[k]), draft, 2.5f); last = Draft[k]; }
             Dashed(painter, toPanel(last), toPanel(PointerWorld), draft, 2.5f);

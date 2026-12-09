@@ -34,7 +34,8 @@ Add `-logFile <path>` to each command, so each test has its own log file. Withou
 | `-firecaDiag 2` | Does the work of level 1. Also writes one line after each compute kernel of the Wind Solver, for the first 400 kernels. |
 | `-spinUpStepsPerFrame <N>` | Sets the largest count of Wind steps in each frame of the spin-up, from 1 to 60. The default is 6. The spin-up budget of 250 ms can lower the count (decision D46). |
 | `-simBudgetMs <N>` | Sets the time budget for the solver steps of one frame, from 8 to 100 ms. The default is 24 (decision D44). |
-| `-lessonMode 0` | Starts with Lesson Mode off. |
+| `-lessonMode 0` | Starts with Lesson Mode off. This is the default (decision D53 in `decisions.md`). |
+| `-lessonMode 1` | Starts with Lesson Mode on. |
 | `-windSolver 0` | Starts with the Wind Solver off. The spin-up does not run. |
 | `-smoke 0` | Starts with the smoke off. |
 | `-vegetation 0` | Starts with the Vegetation off. |

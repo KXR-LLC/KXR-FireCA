@@ -23,7 +23,7 @@ public sealed class TestDefaults
     [OneTimeTearDown]
     public void LessonModeDefault()
     {
-        FireCAApp.StartupLessonMode = true;
+        FireCAApp.StartupLessonMode = false;
         FireCAApp.StartupFirebrands = true;
         FireCAApp.StartupUnitSystem = Units.Default;
     }

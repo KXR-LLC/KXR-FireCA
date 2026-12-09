@@ -26,6 +26,7 @@ namespace FireCA
         public const string OrderDrop = "orderDrop";                 // p: start and a point in the direction. a: coverage level
         public const string OrderCancel = "orderCancel";             // a: the id of the Order
         public const string ClearTreatment = "clearTreatment";
+        public const string FuelBreak = "fuelBreak";                 // p: X and Z of each point of the line
         public const string Firebrands = "firebrands";               // a: 1 or 0
         public const string FirebrandRate = "firebrandRate";         // a: the multiplier on brandRate, 0 to 4
 

@@ -1305,3 +1305,32 @@ The benchmark of the Windows player of release 0.6.1 at 2560 x 1440 on one RTX 5
 - The letters and the crosses of the PMS 936 line symbols are not built.
 - The Vegetation shows the fuel type and not the density (item 4 of group F). The canopy cover layer of LANDFIRE belongs with the crown fire item of `roadmap.md`.
 - The symbols of PMS 936 were read from the pages of nwcg.gov on 2026-12-08, as pictures. The colors of the symbols were judged by eye.
+
+## D53: Lesson Mode off at startup, the fuel break tool, and the messages of an Order
+
+**Question.** Group G of the review of release 0.6.1 (`review-2026-12.md`) has three points for the code. Decision R6 of the review sets Lesson Mode off at startup, which conflicts with decision D38. The reviewer asked for a simple tool that paints a fuel break on the Map View at a chosen time, with no Resource and no travel time. In the meeting, a dozer Order and a Drop worked as designed, and the app did not say what happened. What does the app change?
+
+**Answer.**
+
+1. Lesson Mode is off at startup. `FireCAApp.StartupLessonMode` is false. This replaces the default of decision D38. The argument `-lessonMode 1` starts the player with Lesson Mode on, and the switch "Lesson Mode" on the Tools tab turns it on in a session.
+2. The Firebrands run in the Ticks of Lesson Mode only, so a default run has no Firebrands and no Spot Fires. The Stats HUD shows "off" for both. The Firebrands switch stays on at startup, so the Firebrands run as soon as Lesson Mode is on.
+3. The five Order tools of the Tool Bar are on show in Lesson Mode only, because an Order needs a Resource.
+4. The fuel break tool is on the Tool Bar while the Map View is the Main View, with Lesson Mode on or off. The user clicks each point of a line, and a double click ends the line. The fuel break is in place at once, at the Sim Clock time of the double click. To place a fuel break at a chosen time, the user pauses the Sim Clock at that time.
+5. A fuel break is a Fireline of the dozer type: 2 cells (4 m) wide, with the hold limit of a dozer line. The breach rule applies to it, so long flames can cross a fuel break. `Suppression.BuildFuelBreak` builds it, with no slope limit and no water limit.
+6. The button "Clear Treatment" is also on the Tools tab, in the "Scenario" group, so the user can remove a fuel break with Lesson Mode off. A Reset also removes it.
+7. In Lesson Mode, the Action Log holds each fuel break as the action `fuelBreak`, so a replay builds it at the same Tick.
+8. With a Treatment and Lesson Mode off, the legend of the Map View has the rows "Fuel break" and "Fuel break that the fire crossed".
+9. After the user gives an Order, the help text says what happens, for 12 seconds. A line Order gives the length and the time at which the work is complete. A line that the Resource cannot finish gives the reason and says to cancel the Order. A Drop says that the state "Inbound" shows the flight and that the color appears on the map when the Drop lands. A fuel break gives its length and its time.
+
+**Reason.** The first audience of the next release is a fire weather scientist who studies the spread of the fire, and the Resource Panel and the Order tools take space and attention from that. A fuel break with no Resource answers the planning question "what does a line here change" in one step.
+
+**Results.** The PlayMode tests in `FuelBreakTests.cs` cover the Tool Bar with Lesson Mode off and on, the fuel break tool, the hold of a fuel break, and the message of a Drop. In a run on `south-canyon` with Lesson Mode off, a fire inside a closed fuel break of 120 m by 120 m stayed inside for 2 hours of the Sim Clock, with one breached cell. In another run of the same case, the fire crossed the fuel break in the second hour, when the wind rose to 20 kt. A run with Lesson Mode off is not repeatable, so the two runs differ.
+
+**Open points.**
+
+- A default run has no Spot Fires. Spotting matters for the spread of a real fire, so a later decision should let the Firebrands run with Lesson Mode off.
+- The Orders were tested by script and by the PlayMode tests, and not by hand with a mouse (item 2 of group G). The fuel break tool was tested through its code path, and the clicks on the map were not tried with a mouse.
+- A fuel break can be breached. A user who wants a line that always holds has no switch for that.
+- The fuel break has one width. A wide fuel break, for example a road or a burned strip, needs two lines side by side.
+- The fuel break takes effect at the present Sim Clock time only. A fuel break with a start time in the future is not built.
+- The question to fire practitioners, whether the Resources are for training, for use at a fire, or for both (item 4 of group G), is not asked yet.

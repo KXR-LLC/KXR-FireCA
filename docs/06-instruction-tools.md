@@ -286,7 +286,7 @@ In Lesson Mode, the Step Scheduler advances the simulation in Ticks. One Tick ru
 7. The app must be able to save the Action Log to a JSON file and to replay an Action Log from Tick 0.
 8. The Tools tab must have a "Lesson" group with the Lesson Mode switch, the seed field, and the buttons "Save Action Log" and "Replay Action Log".
 9. A change of the Lesson Mode switch must reset the Scenario.
-10. Lesson Mode must be on at startup.
+10. Lesson Mode must be off at startup (decision D53 in `decisions.md`). The argument `-lessonMode 1` starts the player with Lesson Mode on.
 
 With `lessonFireSteps` at 4, a Fire step is 0.5 s, and a fire front can move at up to 4 m/s with no warning. The fastest head rate in the Reference Cases is 5.5 m/s, in tall grass (fuel 3) under a 10 m/s midflame wind on a 70 percent slope. A warning means the front in that place moved slower than the model states.
 

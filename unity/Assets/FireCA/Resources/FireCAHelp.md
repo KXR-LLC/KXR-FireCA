@@ -16,11 +16,12 @@ The list on the left holds the topics of this document. The F1 key and the help 
 
 ## A first lesson
 
-1. Start a fire and let the fire grow for some minutes of the Sim Clock.
-2. Pause the Sim Clock. In the Control Panel, on the Tools tab, select "Take Snapshot".
-3. Make the Map View the Main View. Select the prediction tool, and let each team draw the area that the team expects to burn.
-4. Start the Sim Clock. The Sim Clock pauses at the target time, and the Score Card shows the result of each team.
-5. Restore the Snapshot to try again from the same moment.
+1. In the Control Panel, on the Tools tab, turn the switch "Lesson Mode" on. The Scenario resets.
+2. Start a fire and let the fire grow for some minutes of the Sim Clock.
+3. Pause the Sim Clock. In the Control Panel, on the Tools tab, select "Take Snapshot".
+4. Make the Map View the Main View. Select the prediction tool, and let each team draw the area that the team expects to burn.
+5. Start the Sim Clock. The Sim Clock pauses at the target time, and the Score Card shows the result of each team.
+6. Restore the Snapshot to try again from the same moment.
 
 **Note:** The topics "Lesson Mode", "Snapshots and the Baseline Run", and "Resources and Orders" explain the tools of a lesson.
 
@@ -80,7 +81,8 @@ The tools below are on show only while the Map View is the Main View.
 | {Freehand} | Freehand | Measures the perimeter and the area of a shape that you draw |
 | {FireSize} | Fire size | Reads the perimeter and the area of the fire |
 | {Predict} | Prediction tool | Draws the Prediction of a team |
-| {Pin} | Place | Places the selected ground Resource on the map |
+| {FuelBreak} | Fuel break | Builds a fuel break along a line, with no Resource |
+| {Pin} | Place | In Lesson Mode: places the selected ground Resource on the map |
 | {OrderMove} | Move | Sends the selected ground Resource along a line |
 | {OrderFireline} | Build Fireline | Orders the selected Resource to build a Fireline along a line |
 | {Flame} | Burn out | Orders the selected hand crew to burn out along a line |
@@ -342,7 +344,7 @@ The "Graphs" button of the Probe Panel opens the Graph Panel at the bottom of th
 
 # Lesson Mode
 
-A lesson needs the same fire each time. In Lesson Mode, the simulation runs on a fixed schedule, so two runs with the same inputs give the same fire. Lesson Mode is on at startup.
+A lesson needs the same fire each time. In Lesson Mode, the simulation runs on a fixed schedule, so two runs with the same inputs give the same fire. Lesson Mode is off at startup.
 
 - The switch "Lesson Mode" is in the "Lesson" group on the Tools tab. A change of the switch resets the Scenario.
 - The Resources, the Firebrands, the Snapshots, and the Action Log work in Lesson Mode only.
@@ -398,7 +400,9 @@ The Baseline Run is the fire with no suppression. A plan is measured against it.
 
 A Resource is one unit that does suppression work. You give each Resource its Orders on the Map View. The Resource Panel at the right edge of the screen lists each Resource with its state and its Orders.
 
-The Resources work in Lesson Mode only. The Resource Panel closes while Lesson Mode is off.
+The Resources work in Lesson Mode only. The Resource Panel and the Order tools of the Tool Bar are on show only while Lesson Mode is on.
+
+After you give an Order, the help text at the bottom of the screen says what happens: the length of the line and the time at which the work is complete, or the reason why the Resource cannot do the work.
 
 | Resource | Code | Work |
 |---|---|---|
@@ -462,6 +466,16 @@ The plan Score Card shows the burned area with the plan, the burned area of the 
 
 The work of the Resources is the Treatment of the terrain. The Map View draws a Fireline in brown, retardant in red, and water in blue. The 3D view draws a Fireline as a strip of bare soil.
 
+## Fuel break
+
+The fuel break tool of the Tool Bar builds a line with no Resource and no travel time. The tool works with Lesson Mode on or off.
+
+- Make the Map View the Main View and select the fuel break tool.
+- Click each point of the line. A double click ends the line.
+- The fuel break is in place at once. To place a fuel break at a chosen time, pause the Sim Clock at that time first.
+- A fuel break is a dozer line, 2 cells (4 m) wide. Long flames can cross it.
+- The button "Clear Treatment" on the Tools tab removes each fuel break. A Reset also removes them.
+
 ## Fireline
 
 A Fireline is a strip with the fuel removed. A fire does not spread into an intact Fireline. A hand line is 1 cell (2 m) wide. A dozer line is 2 cells wide.
@@ -504,7 +518,7 @@ A Firebrand is a burning particle that the fire throws up and the wind carries. 
 
 The "Firebrands" group on the tab "Weather, Wind, Fire" has a switch and the "Firebrand rate" slider. A rate of 0 launches no Firebrand, and a rate of 4 launches four times the default count. The Stats HUD shows the count of Firebrands in flight and the count of Spot Fires.
 
-**Note:** The Firebrands work in Lesson Mode only. The launch rate and the flight values are assumptions. The spotting distances are plausible and are not validated.
+**Note:** The Firebrands work in Lesson Mode only. Lesson Mode is off at startup, so a run has no Spot Fires until you turn Lesson Mode on. The launch rate and the flight values are assumptions. The spotting distances are plausible and are not validated.
 
 # Stats HUD
 
