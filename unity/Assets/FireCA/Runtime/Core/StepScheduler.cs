@@ -66,6 +66,16 @@ namespace FireCA
         public System.Action<long> TickStart;
         /// <summary>The Resource update and the firebrand update of docs/07-suppression-spotting.md run at the end of a Tick.</summary>
         public System.Action<long> TickEnd;
+        /// <summary>
+        /// The firebrand update with Lesson Mode off (decision D55). The Step Scheduler calls this once for each
+        /// dtWind that the Sim Clock passes. The argument is the count of dtWind before the update.
+        /// </summary>
+        public System.Action<long> BrandUpdate;
+        /// <summary>The most firebrand updates in one frame with Lesson Mode off. Above this count, the Step Scheduler skips updates.</summary>
+        public const int BrandUpdateBudget = 32;
+        /// <summary>The firebrand updates of the last frame with Lesson Mode off.</summary>
+        public int BrandUpdatesThisFrame { get; private set; }
+        long _brandTick;
         public int TicksThisFrame { get; private set; }
         double _tickDebt;
 
@@ -451,6 +461,19 @@ namespace FireCA
             // 6. If the budget is spent, the Sim Clock stops at the fire time.
             FireBudgetSpent = _spread.FireTime < target;
             if (FireBudgetSpent) target = _spread.FireTime;
+
+            // The firebrand updates: one for each dtWind that the fire time passed (decision D55). A frame that
+            // passes more than BrandUpdateBudget steps of dtWind skips the oldest updates, so the frame time has a limit.
+            int brandUpdates = 0;
+            if (BrandUpdate != null)
+            {
+                double dt = TickSeconds;
+                long due = (long)System.Math.Floor(target / dt + 1.0e-9);
+                if (_brandTick > due) _brandTick = due;
+                if (due - _brandTick > BrandUpdateBudget) _brandTick = due - BrandUpdateBudget;
+                for (; _brandTick < due; _brandTick++, brandUpdates++) BrandUpdate(_brandTick);
+            }
+            BrandUpdatesThisFrame = brandUpdates;
 
             // 7. Set the Sim Clock.
             _clock.Advance(target, frameSeconds);

@@ -51,10 +51,10 @@ namespace FireCA
         static readonly int OverlayParamsId = Shader.PropertyToID("_FireCA_OverlayParams");
 
         public const float DefaultOpacity = 0.8f;
-        /// <summary>The wind speed at which an arrow of the Surface Wind has its full length, m/s (decision D49).</summary>
-        public const float ArrowFullSpeedMps = 12f;
-        /// <summary>The length of the arrow of a calm, as a share of the full length.</summary>
-        public const float ArrowCalmShare = 0.35f;
+        /// <summary>The wind speed at which an arrow of the Surface Wind has its full length, m/s (decisions D49 and D55).</summary>
+        public const float ArrowFullSpeedMps = 8f;
+        /// <summary>The length of the shortest arrow, as a share of the full length. Below this share of the full speed, an arrow does not get shorter (decision D55).</summary>
+        public const float ArrowCalmShare = 0.2f;
 
         /// <summary>The perceptual color map of every scalar Overlay, 256 x 1.</summary>
         public Texture2D ColorMap { get; }

@@ -205,7 +205,7 @@ namespace FireCA
         public static bool StartupFirebrands = true;
         public const float MaxFirebrandRate = 4f;
 
-        /// <summary>The Firebrands switch. The Firebrands work in Lesson Mode.</summary>
+        /// <summary>The Firebrands switch. The Firebrands work with Lesson Mode on and off (decision D55).</summary>
         public bool FirebrandsEnabled
         {
             get => _firebrands;

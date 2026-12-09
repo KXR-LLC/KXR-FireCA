@@ -95,23 +95,27 @@ float FireCA_ArrivalPeriod(int2 cell, int cells)
 }
 
 // The wind speed at which an arrow of the Surface Wind has its full length, m/s (Overlays.ArrowFullSpeedMps).
-#define FIRECA_ARROW_FULL_SPEED 12.0
+#define FIRECA_ARROW_FULL_SPEED 8.0
 
 // True inside the arrow of a wind (docs/decisions.md, decision D49). local is the position in the square of the
-// arrow, from -0.5 to 0.5 on each axis. The arrow points where the wind goes. The length of the arrow rises with the
-// speed: 35 percent of the full length in a calm, and the full length at FIRECA_ARROW_FULL_SPEED. lineHalf is the
-// half width of the shaft, in the units of local.
+// arrow, from -0.5 to 0.5 on each axis. The arrow points where the wind goes. The length of the arrow is in
+// proportion to the speed, up to the full length at FIRECA_ARROW_FULL_SPEED. An arrow is never shorter than
+// FIRECA_ARROW_CALM_SHARE of the full length. The head and the width of the shaft do not change with the speed, so
+// the length alone shows the speed (decision D55). lineHalf is the half width of the shaft, in the units of local.
+#define FIRECA_ARROW_CALM_SHARE 0.2
 bool FireCA_WindArrow(float2 local, float2 wind, float lineHalf)
 {
     float speed = length(wind);
     if (speed <= 0.05)
         return false;
     float2 d = wind / speed;
-    float size = lerp(0.35, 1.0, saturate(speed / FIRECA_ARROW_FULL_SPEED));
-    float along = dot(local, d) / size;
-    float across = abs(local.x * d.y - local.y * d.x) / size;
-    bool shaft = along > -0.42 && along < 0.18 && across < max(0.03, lineHalf / size);
-    bool head = along >= 0.18 && along < 0.44 && across < (0.44 - along) * 0.55;
+    float len = 0.86 * clamp(speed / FIRECA_ARROW_FULL_SPEED, FIRECA_ARROW_CALM_SHARE, 1.0);
+    float headLen = min(0.16, len);
+    // along is 0 at the tail and len at the tip. The arrow has its center at the center of the square.
+    float along = dot(local, d) + 0.5 * len;
+    float across = abs(local.x * d.y - local.y * d.x);
+    bool shaft = along > 0.0 && along <= len - headLen && across < max(0.03, lineHalf);
+    bool head = along > len - headLen && along < len && across < (len - along) * 0.6;
     return shaft || head;
 }
 

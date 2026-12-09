@@ -201,7 +201,7 @@ namespace FireCA
             }
             _burningPlants.text = _vegetation != null && _vegetation.Visible ? $"{_vegetation.BurningDrawn:N0}" : "off";
             if (_firebrands == null) _firebrands = FindFirstObjectByType<Firebrands>();
-            if (_firebrands == null || !_app.FirebrandsEnabled || !_app.LessonMode)
+            if (_firebrands == null || !_app.FirebrandsEnabled)
             {
                 _firebrandsInFlight.text = "off";
                 _spotFires.text = "off";

@@ -51,7 +51,8 @@ namespace FireCA
     /// <summary>
     /// The Firebrands (docs/07-suppression-spotting.md, "Firebrands", and docs/decisions.md, decision D40). The
     /// firebrand update runs at the end of each Tick of Lesson Mode, after the Resource update: the flight and the
-    /// landings of the Firebrands in the buffer, then the launches of the Tick.
+    /// landings of the Firebrands in the buffer, then the launches of the Tick. With Lesson Mode off, the Step
+    /// Scheduler runs one firebrand update for each dtWind of the Sim Clock (decision D55).
     /// </summary>
     public sealed class Firebrands : MonoBehaviour
     {

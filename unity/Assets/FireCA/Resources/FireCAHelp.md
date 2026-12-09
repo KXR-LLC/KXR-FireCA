@@ -154,7 +154,7 @@ The "Map" group on the Display tab of the Control Panel has the controls below.
 - The Map Overlay opacity sets the strength of the data layer.
 - Five switches show and hide the contour lines, the Ghost Run outlines, the Record perimeters, the Surface Wind arrows, and the map furniture. The switch of the map furniture has the label "Scale bar, north arrow, pointer readout".
 
-While the Map View is the Main View, the legend at the bottom left has the part "MAP SYMBOLS". The part shows the fire perimeter, the flaming cells, and the burned cells. In Lesson Mode it also shows the Spot Fire symbol, the Fireline, the Fireline that the fire crossed, the retardant, and the water.
+While the Map View is the Main View, the legend at the bottom left has the part "MAP SYMBOLS". The part shows the fire perimeter, the flaming cells, and the burned cells. With the Firebrands on, it also shows the Spot Fire symbol. In Lesson Mode it also shows the Fireline, the Fireline that the fire crossed, the retardant, and the water.
 
 The contour lines have a thin line each 20 m and a thicker line each 100 m.
 
@@ -231,7 +231,7 @@ An Overlay colors the terrain with one data layer. The legend at the bottom left
 | Rate of spread | The head rate of spread that a fire has, or would have, in each cell |
 | Flame length | The head flame length that a fire has, or would have, in each cell |
 | Arrival time | The time at which the fire reached each cell. The colors go from the first ignition to now, and a dark line shows where the fire was at each 6 hours. |
-| Surface wind | The wind speed at 6.1 m above the ground The length of an arrow rises with the wind speed, and the legend gives the speed of the longest arrow. The Overlay stays in view over the burned ground. |
+| Surface wind | The wind speed at 6.1 m above the ground The length of an arrow is in proportion to the wind speed. The legend gives the speed of the longest arrow and of the shortest arrow. The Overlay stays in view over the burned ground. |
 | Air temperature | The air temperature of each cell |
 | Relative humidity | The relative humidity of each cell |
 | Insolation | The power of the sunlight on each cell |
@@ -361,7 +361,7 @@ The "Graphs" button of the Probe Panel opens the Graph Panel at the bottom of th
 A lesson needs the same fire each time. In Lesson Mode, the simulation runs on a fixed schedule, so two runs with the same inputs give the same fire. Lesson Mode is off at startup.
 
 - The switch "Lesson Mode" is in the "Lesson" group on the Tools tab. A change of the switch resets the Scenario.
-- The Resources, the Firebrands, the Snapshots, and the Action Log work in Lesson Mode only.
+- The Resources, the Snapshots, and the Action Log work in Lesson Mode only. The Firebrands work in both modes.
 - With Lesson Mode off, the simulation adapts its steps to the frame rate. A run is then smoother at a high time scale and is not repeatable.
 
 ## Seed
@@ -532,7 +532,7 @@ A Firebrand is a burning particle that the fire throws up and the wind carries. 
 
 The "Firebrands" group on the tab "Weather, Wind, Fire" has a switch and the "Firebrand rate" slider. A rate of 0 launches no Firebrand, and a rate of 4 launches four times the default count. The Stats HUD shows the count of Firebrands in flight and the count of Spot Fires.
 
-**Note:** The Firebrands work in Lesson Mode only. Lesson Mode is off at startup, so a run has no Spot Fires until you turn Lesson Mode on. The launch rate and the flight values are assumptions. The spotting distances are plausible and are not validated.
+**Note:** The Firebrands are on at startup and work with Lesson Mode on and off. With Lesson Mode off, a run does not repeat exactly, so the Spot Fires of two runs are not the same. The launch rate and the flight values are assumptions. The spotting distances are plausible and are not validated.
 
 # Stats HUD
 

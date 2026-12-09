@@ -3,7 +3,7 @@
 ## TL;DR
 
 - This document lists the work that is planned and not scheduled. No item here has a milestone.
-- The milestones M0 to M15 are complete. The newest release is 0.6.1.
+- The milestones M0 to M15 are complete. The newest release is 0.7.0.
 - The section "Slower GPUs" holds the open work and the open tests from the releases 0.5.2 to 0.6.1.
 - An item moves from this document to a milestone when the user asks for the item.
 
@@ -94,6 +94,6 @@ The Rothermel equations of the Spread Solver are verified against the Reference 
 
 A colleague of the user will lead the validation if the project gains outside interest. The dataset names come from memory and need a check before anyone cites them.
 
-The Scenario `rhea-fire` is a first step outside the three levels: a run of the Spread Solver against the observed perimeters of one real fire. Decision D54 in `decisions.md` holds the scores and the open points. The next steps are the runs that separate the causes of the slow head, and the Pagami Creek Fire and the River Fire that the reviewer named.
+The Scenario `rhea-fire` is a first step outside the three levels: a run of the Spread Solver against the observed perimeters of one real fire. Decision D54 in `decisions.md` holds the scores and the open points. The next steps are the runs that separate the causes of the slow head, and the Pagami Creek Fire that the reviewer named. The River Fire that the reviewer named is set aside until it is known which fire was meant (decision D55).
 
 Level 1 would let the project state a number, for example "Surface Wind within X m/s of WindNinja on South Canyon", in place of "not validated".

@@ -316,7 +316,7 @@ namespace FireCA
         /// <summary>The Overlay of the Main View: the Map Overlay, or the Overlay of the 3D view.</summary>
         OverlayInfo MainOverlay => _map != null && _map.MapIsMain ? _map.MapOverlay : _app.Overlays.Selected;
         string MainOverlayKey => (_map != null && _map.MapIsMain ? "map:" : "") + (MainOverlay != null ? MainOverlay.Name : Overlays.NoneName)
-            + (_app != null && _app.LessonMode ? ":lesson" : "") + (_app != null && _app.Spread != null && _app.Spread.TreatmentOn ? ":treatment" : "") + (_map != null && _map.WindArrowsVisible ? ":arrows" : "");
+            + (_app != null && _app.LessonMode ? ":lesson" : "") + (_app != null && _app.FirebrandsEnabled ? ":brands" : "") + (_app != null && _app.Spread != null && _app.Spread.TreatmentOn ? ":treatment" : "") + (_map != null && _map.WindArrowsVisible ? ":arrows" : "");
 
         // ---- Annotations group ----
 
@@ -762,7 +762,7 @@ namespace FireCA
 
             // The Firebrands (docs/07-suppression-spotting.md, "Display and controls").
             Group(columns[2], "Firebrands");
-            _firebrandSwitch = Switch(columns[2], "Firebrands (in Lesson Mode)", "firebrands-switch", _app.FirebrandsEnabled, on => _app.FirebrandsEnabled = on, true);
+            _firebrandSwitch = Switch(columns[2], "Firebrands", "firebrands-switch", _app.FirebrandsEnabled, on => _app.FirebrandsEnabled = on, true);
             _firebrandRate = Slider(columns[2], "Firebrand rate", "firebrand-rate", 0f, FireCAApp.MaxFirebrandRate, _app.FirebrandRate,
                 Fixed2, v => _app.FirebrandRate = v);
         }
@@ -981,7 +981,7 @@ namespace FireCA
             "Spot Fire, for 5 minutes", "Fireline", "Fireline that the fire crossed", "Retardant", "Water, half is gone after about 20 minutes",
         };
 
-        // The symbols of the Map View: the fire, and in Lesson Mode the Spot Fires and the Treatment (decision D47).
+        // The symbols of the Map View: the fire, the Spot Fires, and in Lesson Mode the Treatment (decisions D47 and D55).
         void AddMapSymbols()
         {
             var caption = UiStyle.Caption("Map symbols");
@@ -1012,9 +1012,9 @@ namespace FireCA
                 _legend.Add(Swatch(SuppressionUi.FirelineColor, "Fuel break", SwatchShape.Line));
                 _legend.Add(Swatch(UiStyle.Alert, "Fuel break that the fire crossed", SwatchShape.Line));
             }
+            if (_app.FirebrandsEnabled) _legend.Add(Swatch(SuppressionUi.SpotFireColor, MapSymbolNames[3], SwatchShape.RingDot));
             if (_app.LessonMode)
             {
-                _legend.Add(Swatch(SuppressionUi.SpotFireColor, MapSymbolNames[3], SwatchShape.RingDot));
                 _legend.Add(Swatch(SuppressionUi.FirelineColor, MapSymbolNames[4], SwatchShape.Line));
                 _legend.Add(Swatch(UiStyle.Alert, MapSymbolNames[5], SwatchShape.Line));
                 _legend.Add(Swatch(SuppressionUi.RetardantColor, MapSymbolNames[6]));
@@ -1029,7 +1029,7 @@ namespace FireCA
         public static string[] WindArrowTexts() => new[]
         {
             $"Wind arrow, full length: {Units.WindSpeedValue(Overlays.ArrowFullSpeedMps):F0} {Units.WindSpeedUnit} or more",
-            "Wind arrow, shortest: calm",
+            $"Wind arrow, shortest: {Units.WindSpeedValue(Overlays.ArrowFullSpeedMps * Overlays.ArrowCalmShare):F0} {Units.WindSpeedUnit} or less",
         };
 
         void AddWindArrows()

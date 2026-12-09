@@ -16,7 +16,7 @@ namespace FireCA
             { "start-hour", "The solar time at which a run starts. At 12:00 the sun is at its highest. The wind table of the Scenario counts its hours from the start of the run." },
             { "demo-run", "A run of four scenes with no input, for a show." },
             { "ignite-switch", "While the ignite tool is on, a left click on the terrain starts a fire there." },
-            { "lesson-mode", "Lesson Mode runs the simulation on a fixed schedule, so a run repeats exactly. The Resources, the Orders, the Firebrands, and the Snapshots work in Lesson Mode only." },
+            { "lesson-mode", "Lesson Mode runs the simulation on a fixed schedule, so a run repeats exactly. The Resources, the Orders, and the Snapshots work in Lesson Mode only." },
             { "lesson-seed", "The seed of the random numbers of Lesson Mode. The same seed and the same actions give the same run." },
             { "lesson-save", "Save the actions of this run to a file." },
             { "lesson-replay", "Run the saved actions again from the start." },
@@ -46,7 +46,7 @@ namespace FireCA
             { "wind-nest-move", "Put the Wind Nest at the look-at point of the camera." },
             { "coupling-gain", "How strongly the heat of the fire changes the wind. 0 means that the fire does not change the wind." },
             { "live-moisture", "The moisture of the live fuel, in percent of its dry weight." },
-            { "firebrands-switch", "Firebrands: embers that the wind carries from the fire. A Firebrand that lands on fuel can start a Spot Fire. Lesson Mode only." },
+            { "firebrands-switch", "Firebrands: embers that the wind carries from the fire. A Firebrand that lands on fuel can start a Spot Fire." },
             { "firebrand-rate", "How many Firebrands the fire sends up. A higher value gives more Firebrands." },
 
             // Display tab

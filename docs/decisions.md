@@ -1409,3 +1409,40 @@ These runs are one case, with assumptions in the inputs, and are not a validatio
 - From the default camera of `rhea-fire`, no Plant draws, because the Vegetation draws a Plant up to 9 km from the camera. The Plants show when the camera is near the ground.
 - The count of the Wind Particles does not grow with the Scenario. With 5000 ribbons on `rhea-fire`, the ribbons cover much of the terrain from the default camera.
 - The help text of the ignite tool says "within 6 m" for each cell size.
+
+## D55: Wind arrows in proportion to the speed, Firebrands with Lesson Mode off, and the River Fire set aside
+
+**Date.** 9 December 2026.
+
+**Question 1.** The length of a wind arrow followed the speed from 35 percent of the full length in a calm to the full length at 12 m/s (decision D49). In a run of `south-canyon`, half of the Surface Wind is below 2.3 m/s and 95 percent is below 6.6 m/s, so most arrows had a length between 35 and 70 percent. The arrows looked like one length. How must an arrow show the speed?
+
+**Answer 1.**
+
+1. The length of an arrow is in proportion to the speed, up to the full length at 8 m/s (16 kt). `Overlays.ArrowFullSpeedMps` and `FIRECA_ARROW_FULL_SPEED` hold the value.
+2. The shortest arrow has 20 percent of the full length. A wind below 1.6 m/s has the shortest arrow. A wind below 0.05 m/s has no arrow.
+3. The head of an arrow and the width of its shaft do not change with the speed. The head has 19 percent of the full length, so the shortest arrow is little more than a head.
+4. The legend shows the two limits: "Wind arrow, full length: 16 kt or more" and "Wind arrow, shortest: 3 kt or less". The speeds follow the Unit System.
+5. The rule applies to the Map View and to the Surface wind Overlay of the 3D terrain, because one function draws both.
+
+**Question 2.** The Firebrands ran in Lesson Mode only (decisions D40 and D53). Lesson Mode is off at startup, so a default run had no Spot Fires. Is there a reason to keep the Firebrands out of a run with Lesson Mode off?
+
+**Answer 2.** No. The one reason was the schedule: the firebrand update ran at the end of a Tick, and a run with Lesson Mode off has no Tick.
+
+1. With Lesson Mode off, the Step Scheduler runs one firebrand update for each `dtWind` that the Sim Clock passes. The updates run after the Fire steps of the frame.
+2. A frame runs at most 32 firebrand updates (`StepScheduler.BrandUpdateBudget`). A frame that passes more steps of `dtWind` skips the oldest updates, so a high time scale launches fewer Firebrands for each simulated hour.
+3. The Firebrands switch has the label "Firebrands". The Stats HUD shows the counts, and the legend of the Map View shows the Spot Fire symbol, with Lesson Mode on and off.
+4. The Resources, the Orders, the Snapshots, and the Action Log stay in Lesson Mode only.
+5. No value of the Firebrands changed. Lesson Mode runs the firebrand update as before.
+
+**Question 3.** The reviewer named the River Fire as a case (decision D54). It is not known which River Fire the reviewer meant. Must the work wait?
+
+**Answer 3.** No. The River Fire is set aside. The work on it starts when the reviewer gives the answer.
+
+**Results.** `south-canyon`, Lesson Mode off, Firebrands on, one ignition, time scale 60, 45 minutes of the Sim Clock: 26 Firebrands launched, 26 landed, and 9 Spot Fires.
+
+**Open points.**
+
+- With Lesson Mode off, a run does not repeat exactly, so the Spot Fires of two runs differ.
+- The effect of the limit of 32 firebrand updates on the count of Spot Fires at a high time scale is not measured.
+- The firebrand update runs 4 steps of 0.5 s (document 07). A Scenario with a `dtWind` that is not 2 s is not checked.
+- On `rhea-fire`, the Firebrands are not tested.

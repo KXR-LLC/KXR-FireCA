@@ -217,6 +217,8 @@ namespace FireCA
         {
             if (_app == null || _app.Scenario == null || _app.Scheduler == null) return;
             _app.Scheduler.TickEnd = OnTickEnd;
+            // With Lesson Mode off, the Step Scheduler runs the firebrand update alone (decision D55).
+            _app.Scheduler.BrandUpdate = tick => { if (Firebrands != null) Firebrands.OnTickEnd(tick); };
             _resources.Clear();
             ScenarioData.ResourcesData data = _app.Scenario.Data.resources ?? new ScenarioData.ResourcesData();
             Add(ResourceType.HandCrewType1, data.handCrewType1, "Hand crew, Type 1", "H1");

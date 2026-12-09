@@ -256,17 +256,17 @@ namespace FireCA.Tests
             int half = CountWindPixels(new Vector2(Overlays.ArrowFullSpeedMps * 0.5f, 0f));
             int full = CountWindPixels(new Vector2(Overlays.ArrowFullSpeedMps, 0f));
             int over = CountWindPixels(new Vector2(Overlays.ArrowFullSpeedMps * 2f, 0f));
-            Debug.Log($"[FireCA test] Wind arrow pixels: {calm} at 0.5 m/s, {half} at 6 m/s, {full} at 12 m/s, {over} at 24 m/s.");
+            Debug.Log($"[FireCA test] Wind arrow pixels: {calm} at 0.5 m/s, {half} at 4 m/s, {full} at 8 m/s, {over} at 16 m/s.");
             Assert.Greater(calm, 0, "A light wind has an arrow.");
-            Assert.Greater(half, calm * 1.3f, "The arrow of 6 m/s must be longer than the arrow of a light wind.");
-            Assert.Greater(full, half * 1.3f, "The arrow of 12 m/s must be longer than the arrow of 6 m/s.");
+            Assert.Greater(half, calm * 1.3f, "The arrow of 4 m/s must be longer than the arrow of a light wind.");
+            Assert.Greater(full, half * 1.3f, "The arrow of 8 m/s must be longer than the arrow of 4 m/s.");
             Assert.AreEqual(full, over, full * 0.02f, "An arrow does not grow past the full speed.");
             Assert.AreEqual(0, CountWindPixels(Vector2.zero), "No wind has no arrow.");
             // The legend names the speed of the full arrow in the Unit System.
             Units.Set(UnitSystem.USFire);
-            StringAssert.Contains("23 kt or more", ControlPanel.WindArrowTexts()[0]);
+            StringAssert.Contains("16 kt or more", ControlPanel.WindArrowTexts()[0]);
             Units.Set(UnitSystem.SI);
-            StringAssert.Contains("12 m/s or more", ControlPanel.WindArrowTexts()[0]);
+            StringAssert.Contains("8 m/s or more", ControlPanel.WindArrowTexts()[0]);
         }
 
         // ---- the Enclosed Mask ----

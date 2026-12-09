@@ -154,14 +154,27 @@ namespace FireCA.Tests
             CollectionAssert.Contains(texts, "MAP SYMBOLS");
             for (int k = 0; k < 3; k++) CollectionAssert.Contains(texts, ControlPanel.MapSymbolNames[k]);
             Assert.IsFalse(_app.LessonMode);
+            Assert.IsFalse(_app.FirebrandsEnabled, "The tests start with the Firebrands off.");
             for (int k = 3; k < ControlPanel.MapSymbolNames.Length; k++) CollectionAssert.DoesNotContain(texts, ControlPanel.MapSymbolNames[k]);
 
+            // The Spot Fire symbol follows the Firebrands switch, with Lesson Mode off too (decision D55).
+            _app.FirebrandsEnabled = true;
+            yield return null;
+            yield return null;
+            texts = LegendTexts();
+            CollectionAssert.Contains(texts, ControlPanel.MapSymbolNames[3]);
+            for (int k = 4; k < ControlPanel.MapSymbolNames.Length; k++) CollectionAssert.DoesNotContain(texts, ControlPanel.MapSymbolNames[k]);
+
             _app.LessonMode = true;
+            yield return null;
+            yield return null;
+            _app.FirebrandsEnabled = true;
             yield return null;
             yield return null;
             texts = LegendTexts();
             foreach (string name in ControlPanel.MapSymbolNames) CollectionAssert.Contains(texts, name);
             _app.LessonMode = false;
+            _app.FirebrandsEnabled = false;
             yield return null;
         }
 

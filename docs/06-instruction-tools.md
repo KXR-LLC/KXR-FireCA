@@ -83,7 +83,7 @@ The Map Shader composes the layers below, from bottom to top.
 | 7 | Fire perimeter | Arrival Time, Enclosed Mask | A line 3 pixels wide with a dark edge, on the border between burned cells and cells that are not burned. The color is the rate of spread of the fire edge: black for an edge that stopped, then red, yellow, and white (decision D48 in `decisions.md`). |
 | 8 | Ghost Run | Ghost Run texture | A dashed outline in the Ghost color |
 | 9 | Treatment | Treatment (see `07-suppression-spotting.md`) | Firelines, retardant, and water |
-| 10 | Surface wind arrows | Surface Wind | One arrow per 256 m at the default zoom. The arrow length rises with the speed, from 35 percent of the full length in a calm to the full length at 12 m/s (decision D49 in `decisions.md`). |
+| 10 | Surface wind arrows | Surface Wind | One arrow per 256 m at the default zoom. The arrow length is in proportion to the speed, up to the full length at 8 m/s. The shortest arrow has 20 percent of the full length (decisions D49 and D55 in `decisions.md`). |
 | 11 | Annotations | Annotation list | Measurements, Predictions, Orders, Probes, and Resources |
 | 12 | Map furniture | None | North arrow, scale bar, coordinate readout, and the footprint of the 3D camera |
 
