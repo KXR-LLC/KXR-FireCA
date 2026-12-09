@@ -203,6 +203,23 @@ def utm_zone_of_epsg(epsg):
     return None
 
 
+def utm_zone_gdal(srs_wkt):
+    """The UTM zone and hemisphere of a coordinate system as (zone, northern), or None when it is not UTM."""
+    from osgeo import osr
+    source = osr.SpatialReference()
+    source.ImportFromWkt(srs_wkt)
+    zone = source.GetUTMZone()
+    return (abs(zone), zone > 0) if zone != 0 else None
+
+
+def georeference_of(utm, west, south):
+    """The georeference object of scenario.json, or None when the rasters are not in a UTM zone."""
+    if utm is None:
+        return None
+    return {"utmZone": int(utm[0]), "northernHemisphere": bool(utm[1]),
+            "originEastingM": float(west), "originNorthingM": float(south), "datum": ""}
+
+
 def latitude_gdal(srs_wkt, x, y):
     from osgeo import osr
     source = osr.SpatialReference()
@@ -217,7 +234,7 @@ def latitude_gdal(srs_wkt, x, y):
 
 # ---- Scenario ----
 
-def build_settings(args, latitude, grid_size):
+def build_settings(args, latitude, grid_size, georeference=None):
     data = json.loads(json.dumps(DEFAULT_SETTINGS))
     if args.settings:
         template = json.load(open(args.settings))
@@ -237,6 +254,9 @@ def build_settings(args, latitude, grid_size):
         "latitudeDeg": round(latitude, 4),
     }
     scenario.update(data)
+    # The place of the Scenario on the Earth (docs/decisions.md, decision D50). The app shows latitude and longitude from it.
+    if georeference is not None:
+        scenario["georeference"] = georeference
     return scenario
 
 
@@ -305,6 +325,7 @@ def main(argv=None):
             fuel_raw, _, _, _, _ = read_and_resample_gdal(args.fuel, west, south, n, False, srs)
             latitude = args.latitude if args.latitude is not None else latitude_gdal(
                 srs, west + 0.5 * n * CELL_SIZE_M, south + 0.5 * n * CELL_SIZE_M)
+            utm = utm_zone_gdal(srs)
         else:
             elevation_raster = read_with_tifffile(args.elevation)
             fuel_raster = read_with_tifffile(args.fuel)
@@ -317,9 +338,10 @@ def main(argv=None):
             fuel_raw = resample_numpy(fuel_raster, west, south, n, False)
             elevation_nodata = elevation_raster.nodata
             latitude = args.latitude
+            zone = (args.utm_zone, True) if args.utm_zone else (
+                utm_zone_of_epsg(elevation_raster.epsg) or utm_zone_of_epsg(fuel_raster.epsg))
+            utm = zone
             if latitude is None:
-                zone = (args.utm_zone, True) if args.utm_zone else (
-                    utm_zone_of_epsg(elevation_raster.epsg) or utm_zone_of_epsg(fuel_raster.epsg))
                 if zone is None:
                     raise ImportError_("The latitude is unknown. Pass --latitude or --utm-zone.")
                 latitude = utm_to_latitude(west + 0.5 * n * CELL_SIZE_M, south + 0.5 * n * CELL_SIZE_M, zone[0], zone[1])
@@ -331,7 +353,7 @@ def main(argv=None):
         fuel_raw = np.asarray(fuel_raw)
         fuel = np.where((fuel_raw >= 0) & (fuel_raw <= 255), fuel_raw, 0).astype(np.uint8)
 
-        scenario = build_settings(args, latitude, n)
+        scenario = build_settings(args, latitude, n, georeference_of(utm, west, south))
         failed = validate(scenario, elevation, fuel)
         if failed:
             raise ImportError_("The Scenario fails the validation checks: " + ", ".join(failed) + ".")

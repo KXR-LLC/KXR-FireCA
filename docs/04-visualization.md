@@ -187,7 +187,7 @@ The Control Panel is a panel under the Tool Bar. The Control Panel is closed at 
 
 | Tab | Group | Controls |
 |---|---|---|
-| Tools | Scenario | Scenario list, Load, Reset, demo run |
+| Tools | Scenario | Scenario list, Load, Reset, "Start date" and "Start time (solar)" sliders (decision D50), demo run |
 | Tools | Ignition | Ignite tool switch, Clear Fire |
 | Tools | Time | Sim Clock readout as day and solar time, Play, Pause, time scale slider (1 to 1000, logarithmic) |
 | Tools | Camera | Orbit tool switch, time for one orbit (0.25 h to 24 h of the Sim Clock), camera presets, camera mode |
@@ -204,7 +204,7 @@ The Control Panel is a panel under the Tool Bar. The Control Panel is closed at 
 | Display | Vegetation | Vegetation switch, density, draw distance, effects switch, shadow switch |
 | Display | Smoke | Smoke switch, density, darkness, billows, turbulence |
 | Display | Wind Particles | Wind Particles switch, count, width, opacity, color by rising and sinking air |
-| Display | Units and scale | Unit System switch "US fire units" (on at startup), Presentation scale (1.0 to 2.0) |
+| Display | Units and scale | Unit System switch "US fire units" (on at startup), "Dark 3D view at night" switch (decision D50), Presentation scale (1.0 to 2.0) |
 | Display | Map | Map Overlay list, Map Overlay opacity, and a switch each for the contour lines, the Ghost Run outlines, the Surface Wind arrows, and the map furniture. The switch of the map furniture has the label "Scale bar, north arrow, pointer readout". |
 
 The UI does not use the default theme of Unity. The style sheet `Assets/FireCA/UI/FireCA.uss` and the custom controls in `Runtime/UI/UiControls.cs` draw every control. The typeface is B612.

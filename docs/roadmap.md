@@ -62,7 +62,7 @@ The first four items are from the report of the tester of release 0.5.2.
 The project has one synthetic canyon and one real canyon. A library of Scenarios from several regions gives an instructor a choice of terrain, fuel, and weather, and gives a scored exercise a place with no fatality history.
 
 1. Each Scenario will come from USGS 3DEP elevation, LANDFIRE FBFM13 fuel, and NAIP imagery, through `tools/import_canyon.py`.
-2. Each Scenario will state its latitude, its longitude, its UTM zone, and the corners of its box in `scenario.json`.
+2. Each Scenario will state its latitude, its longitude, its UTM zone, and the corners of its box in `scenario.json`. Decision D50 in `decisions.md` adds the UTM zone and the origin as the object `georeference`, and `south-canyon` has it.
 3. Each Scenario will have a short description for the Scenario list: the region, the terrain, the main fuels, and the typical fire weather.
 4. Each Scenario will have a `resources` object that suits the region.
 5. The Scenario list of the Control Panel will show a small map of the region with the place of each Scenario.

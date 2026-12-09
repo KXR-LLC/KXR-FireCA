@@ -12,6 +12,8 @@ namespace FireCA
         {
             // Tools tab
             { "scenario-list", "The Scenario: the terrain, the fuel, and the weather of one place." },
+            { "start-day", "The date at which a run starts. The date sets the height of the sun and the length of the day. The Reset button starts a run with the new date." },
+            { "start-hour", "The solar time at which a run starts. At 12:00 the sun is at its highest. The wind table of the Scenario counts its hours from the start of the run." },
             { "demo-run", "A run of four scenes with no input, for a show." },
             { "ignite-switch", "While the ignite tool is on, a left click on the terrain starts a fire there." },
             { "lesson-mode", "Lesson Mode runs the simulation on a fixed schedule, so a run repeats exactly. The Resources, the Orders, the Firebrands, and the Snapshots work in Lesson Mode only." },
@@ -58,6 +60,7 @@ namespace FireCA
             { "smoke", "The smoke of the fire in the 3D view." },
             { "turbulence-gain", "How much the small eddies move the smoke and the Wind Particles." },
             { "unit-system", "On: deg F, knots, feet, chains, acres. Off: deg C, m/s, meters, hectares." },
+            { "night-darkening", "On: the 3D view is dark at night, as the place is. Off: the 3D view keeps the light of the day. The simulation does not change." },
             { "presentation-scale", "The size of the lines and the text of the Map View, for a projector." },
             { "wind-particles", "Ribbons that follow the wind. The bright end of a ribbon is its front." },
             { "wind-particle-vertical", "On: blue for sinking air and orange for rising air. Off: the color is the wind speed." },

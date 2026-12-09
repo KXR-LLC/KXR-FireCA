@@ -25,6 +25,36 @@ namespace FireCA
         /// <summary>Optional named points of the terrain. See docs/decisions.md, decision D3.</summary>
         public LandmarkData[] landmarks = Array.Empty<LandmarkData>();
 
+        /// <summary>Optional. The place of the Scenario on the Earth (docs/decisions.md, decision D50).</summary>
+        public GeoreferenceData georeference = new GeoreferenceData();
+
+        /// <summary>
+        /// The UTM coordinate of the corner of the Scenario at X = 0 and Z = 0. X goes east and Z goes north.
+        /// A utmZone of 0 means that the Scenario has no place on the Earth.
+        /// </summary>
+        [Serializable]
+        public sealed class GeoreferenceData
+        {
+            public int utmZone;
+            public bool northernHemisphere = true;
+            public double originEastingM;
+            public double originNorthingM;
+            public string datum = "";
+        }
+
+        /// <summary>True when the Scenario has a place on the Earth.</summary>
+        public bool HasGeoreference => georeference != null && georeference.utmZone >= 1 && georeference.utmZone <= 60;
+
+        /// <summary>The latitude (degrees north) and the longitude (degrees east) of a world position. False with no georeference.</summary>
+        public bool TryLatLon(double xM, double zM, out double latitudeDeg, out double longitudeDeg)
+        {
+            latitudeDeg = longitudeDeg = 0.0;
+            if (!HasGeoreference) return false;
+            Geo.UtmToLatLon(georeference.utmZone, georeference.northernHemisphere, georeference.originEastingM + xM,
+                georeference.originNorthingM + zM, out latitudeDeg, out longitudeDeg);
+            return true;
+        }
+
         /// <summary>Optional. The Resources of the Scenario (docs/07-suppression-spotting.md, "Scenario fields").</summary>
         public ResourcesData resources = new ResourcesData();
 

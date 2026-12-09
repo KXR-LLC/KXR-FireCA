@@ -140,7 +140,7 @@ The Map View is a map of the Scenario with north at the top. The Map View shows 
 | Click on a Probe pin | Selects the Probe |
 | Click on a Resource icon | Selects the Resource |
 
-The map furniture at the bottom left shows a north arrow, a scale bar, and the values at the pointer: East and North in meters from the corner of the Scenario, elevation, slope, and fuel model. A wedge shows the position and the view direction of the 3D camera.
+The map furniture at the bottom left shows a north arrow, a scale bar, and the values at the pointer: the latitude and the longitude in decimal degrees, the elevation, the slope, and the fuel model. A Scenario with no place on the Earth gives East and North in meters from its corner. A wedge shows the position and the view direction of the 3D camera.
 
 ## Map layers
 
@@ -160,6 +160,7 @@ A Scenario is one piece of terrain with its fuel, its weather, and its start tim
 
 - The Scenario list and the "Load" button load a Scenario.
 - The "Reset" button loads the present Scenario again and sets the Sim Clock to the start.
+- The sliders "Start date" and "Start time (solar)" set the day and the hour at which a run starts. The date sets the height of the sun and the length of the day. A change takes effect at the next Reset.
 - The "Start demo run" button and the F5 key start and stop a demo run that needs no input.
 
 ## Ignition
@@ -226,6 +227,7 @@ The Overlays "Rate of spread" and "Flame length" show the fire danger before a f
 - The "Smoke" group shows and hides the smoke and sets its look.
 - The "Wind Particles" group shows and hides the particles that follow the wind.
 - The switch "US fire units" is on at startup. The readouts are in feet, chains, acres, knots, and degrees Fahrenheit. With the switch off, the readouts are in SI units. The simulation does not change.
+- The switch "Dark 3D view at night" is on at startup, so the 3D view is dark at night. With the switch off, the 3D view keeps the light of the day. The simulation does not change.
 - The "Presentation scale" slider makes every part of the interface larger, for a class that reads the screen from a distance.
 
 **Note:** One chain is 20.1 m. One chain per hour is 0.335 m/min. One acre is 0.405 ha.

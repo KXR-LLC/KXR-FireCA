@@ -182,6 +182,7 @@ The example below is normative for field names, types, and units.
 | `cellSizeM` | Fire Grid cell size. The value must be 2.0. |
 | `latitudeDeg`, `dayOfYear` | Inputs to the sun position |
 | `startSolarHour` | Local solar time at Sim Clock zero, in hours from 0 to 24 |
+| `georeference` | Optional. The place of the Scenario on the Earth: `utmZone` (1 to 60), `northernHemisphere`, `originEastingM` and `originNorthingM` (the UTM coordinate of the corner at X = 0 and Z = 0), and `datum`. The pointer readout of the Map View gives latitude and longitude from it (decision D50 in `decisions.md`). |
 | `tempMaxC`, `tempMinC` | Daily maximum and minimum air temperature at `referenceElevationM` |
 | `rhMinPct` | Relative humidity at the time of `tempMaxC`, at `referenceElevationM` |
 | `lapseRateCPerKm` | Decrease of air temperature with elevation |

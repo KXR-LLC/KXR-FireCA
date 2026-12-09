@@ -112,7 +112,7 @@ The Map Shader composes the layers below, from bottom to top.
 
 ### Coordinate readout
 
-When the pointer is over the Map View as the Main View, the map furniture must show the values at the pointer, each with its name: East and North in meters, elevation, slope in percent, and fuel model name. East is the X coordinate and North is the Z coordinate. The readout must use the CPU copy of Elevation and a CPU copy of Fuel.
+When the pointer is over the Map View as the Main View, the map furniture must show the values at the pointer: the position, the elevation, the slope in percent, and the fuel model name. For a Scenario with a georeference, the position is the latitude and the longitude in decimal degrees (decision D50 in `decisions.md`). For another Scenario, the position is East and North in meters, where East is the X coordinate and North is the Z coordinate. The readout must use the CPU copy of Elevation and a CPU copy of Fuel.
 
 ## Measurement Tools
 

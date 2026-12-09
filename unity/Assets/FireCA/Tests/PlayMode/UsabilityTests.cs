@@ -170,7 +170,8 @@ namespace FireCA.Tests
         {
             MapReadout readout = _map.ReadoutAt(new Vector2(2000f, 2000f));
             string line = MapView.ReadoutLine(readout);
-            StringAssert.StartsWith("East 2000 m   North 2000 m   elevation ", line);
+            // south-canyon has a georeference, so the readout gives the latitude and the longitude (decision D50).
+            StringAssert.IsMatch(@"^39\.\d{5} N   107\.\d{5} W   elevation ", line);
             StringAssert.Contains("   slope ", line);
             StringAssert.Contains("   fuel ", line);
         }

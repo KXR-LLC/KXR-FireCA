@@ -50,6 +50,10 @@ namespace FireCA
         public float vorticityConfinement = WindSolver.DefaultVorticityConfinement;
         public bool firebrands = true;
         public float firebrandRate = 1f;
+        /// <summary>The start day of the run when it is not the day of the Scenario, or 0 (decision D50).</summary>
+        public int startDay;
+        /// <summary>The start solar hour of the run when it is not the hour of the Scenario, or -1.</summary>
+        public float startHour = -1f;
         public List<LessonAction> actions = new List<LessonAction>();
     }
 

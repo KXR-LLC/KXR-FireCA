@@ -326,6 +326,8 @@ namespace FireCA
                 couplingGain = _startCouplingGain, windNestEnabled = _startWindNestEnabled, windNestCellSizeM = _startWindNestCellSizeM,
                 advectionSharpness = _advectionSharpness, vorticityConfinement = _vorticityConfinement,
                 firebrands = _startFirebrands, firebrandRate = _startFirebrandRate,
+                startDay = Scenario != null && Scenario.Data.dayOfYear != _scenarioStartDay ? Scenario.Data.dayOfYear : 0,
+                startHour = Scenario != null && Mathf.Abs(Scenario.Data.startSolarHour - _scenarioStartHour) > 1e-3f ? Scenario.Data.startSolarHour : -1f,
             };
             file.actions.AddRange(Actions.Actions);
             return file;
@@ -359,6 +361,10 @@ namespace FireCA
             _firebrandRate = Mathf.Clamp(file.firebrandRate, 0f, MaxFirebrandRate);
             _lessonMode = true;
             _applying = false;
+            bool otherScenario = !string.IsNullOrEmpty(file.scenario) && file.scenario != Scenario.Id && Scenario.Folder != null;
+            // The run of the Action Log has its own start. Another Scenario clears the start at its first load, so that load runs two times.
+            if (otherScenario && (file.startDay > 0 || file.startHour >= 0f) && !LoadScenario(file.scenario)) return false;
+            SetStart(file.startDay > 0 ? file.startDay : (int?)null, file.startHour >= 0f ? file.startHour : (float?)null);
             bool loaded = !string.IsNullOrEmpty(file.scenario) && file.scenario != Scenario.Id && Scenario.Folder != null
                 ? LoadScenario(file.scenario)
                 : ResetScenario();
@@ -539,6 +545,57 @@ namespace FireCA
         /// <summary>Loads the Scenario with the given identifier from StreamingAssets/Scenarios.</summary>
         public bool LoadScenario(string id) => LoadScenarioFolder(Path.Combine(ScenarioLoader.ScenariosRoot, id));
 
+        // ---- the start of a run (docs/decisions.md, decision D50) ----
+
+        ScenarioFiles _startSource;
+        int _scenarioStartDay = 1;
+        float _scenarioStartHour;
+
+        /// <summary>The day of the year at which the next run starts, 1 to 365, or null for the day of the Scenario.</summary>
+        public int? StartDay { get; private set; }
+        /// <summary>The solar hour at which the next run starts, 0 to 24, or null for the hour of the Scenario.</summary>
+        public float? StartHour { get; private set; }
+        /// <summary>The day of the year that the file of the Scenario gives.</summary>
+        public int ScenarioStartDay => _scenarioStartDay;
+        /// <summary>The start solar hour that the file of the Scenario gives.</summary>
+        public float ScenarioStartHour => _scenarioStartHour;
+        /// <summary>True when the present run does not have the start day and the start hour that the user set.</summary>
+        public bool StartIsPending => Scenario != null && Scenario.Data != null
+            && ((StartDay ?? _scenarioStartDay) != Scenario.Data.dayOfYear || Mathf.Abs((StartHour ?? _scenarioStartHour) - Scenario.Data.startSolarHour) > 1e-3f);
+
+        /// <summary>
+        /// Sets the day and the solar hour at which a run starts. The values take effect at the next reset of the
+        /// Scenario. A null value gives the value of the Scenario. The load of another Scenario clears both values.
+        /// </summary>
+        public void SetStart(int? dayOfYear, float? solarHour)
+        {
+            StartDay = dayOfYear.HasValue ? Mathf.Clamp(dayOfYear.Value, 1, 365) : (int?)null;
+            StartHour = solarHour.HasValue ? Mathf.Clamp(solarHour.Value, 0f, 23.99f) : (float?)null;
+        }
+
+        // Keeps the start values of the file, and gives the Scenario the start values of the user.
+        void ApplyStart(ScenarioFiles files)
+        {
+            if (!ReferenceEquals(files, _startSource))
+            {
+                bool sameScenario = Scenario != null && files.Id == Scenario.Id;
+                if (!sameScenario) { StartDay = null; StartHour = null; }
+                _startSource = files;
+                _scenarioStartDay = files.Data.dayOfYear;
+                _scenarioStartHour = files.Data.startSolarHour;
+            }
+            files.Data.dayOfYear = StartDay ?? _scenarioStartDay;
+            files.Data.startSolarHour = StartHour ?? _scenarioStartHour;
+        }
+
+        /// <summary>When false, the 3D view keeps the light of the day through the night (decision D50). The simulation does not change.</summary>
+        public bool NightDarkening
+        {
+            get => _nightDarkening;
+            set { _nightDarkening = value; if (Weather != null) Weather.NightDarkening = value; }
+        }
+        bool _nightDarkening = true;
+
         /// <summary>Reloads the current Scenario and sets the Sim Clock to zero.</summary>
         public bool ResetScenario()
         {
@@ -569,6 +626,7 @@ namespace FireCA
         public bool LoadScenarioFiles(ScenarioFiles files, Stopwatch watch = null)
         {
             watch ??= Stopwatch.StartNew();
+            ApplyStart(files);
             Spread?.Dispose();
             Spread = null;
             Enclosed?.Dispose();
@@ -594,6 +652,7 @@ namespace FireCA
             Weather = new WeatherModel(weatherCompute, Registry)
             {
                 SunLight = sunLight, SunBaseIntensity = _sunBaseIntensity, FillsSurfaceWind = !WindSolverEnabled,
+                NightDarkening = _nightDarkening,
             };
             Weather.Initialize(files);
             // The Wind Solver fills the velocity with the background wind. The spin-up runs in the Step Scheduler.

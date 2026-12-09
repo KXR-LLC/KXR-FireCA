@@ -301,6 +301,14 @@ namespace FireCA
 
         double _displaySeconds = double.NaN;
 
+        /// <summary>
+        /// When false, the light of the display does not go under DaylightSunElevationDeg, so the 3D view keeps the
+        /// light of the day through the night. The Insolation and SunDirection of the simulation do not change.
+        /// </summary>
+        public bool NightDarkening { get; set; } = true;
+        /// <summary>The lowest sun elevation of the display while NightDarkening is false, degrees. **Assumption.**</summary>
+        public const double DaylightSunElevationDeg = 25.0;
+
         void UpdateSunLight() => UpdateDisplaySun(double.IsNaN(_displaySeconds) ? WeatherTime : _displaySeconds);
 
         /// <summary>
@@ -314,6 +322,19 @@ namespace FireCA
             _displaySeconds = simSeconds;
             double solarHour = WeatherEquations.SolarHour(_data.startSolarHour, simSeconds);
             WeatherEquations.SunDirection(_data.latitudeDeg, _data.dayOfYear, solarHour, out double sx, out double sy, out double sz);
+            if (!NightDarkening)
+            {
+                // The display keeps the sun at DaylightSunElevationDeg or higher, on its azimuth (decision D50).
+                double dayY = Math.Sin(DaylightSunElevationDeg * Math.PI / 180.0);
+                if (sy < dayY)
+                {
+                    double level = Math.Sqrt(sx * sx + sz * sz);
+                    double scale = level > 1e-6 ? Math.Sqrt(1.0 - dayY * dayY) / level : 0.0;
+                    sx = level > 1e-6 ? sx * scale : Math.Sqrt(1.0 - dayY * dayY);
+                    sz *= scale;
+                    sy = dayY;
+                }
+            }
             DisplaySunDirection = new Vector3((float)sx, (float)sy, (float)sz);
             // The sky of HDRP dims and reddens the directional light near the horizon. The light keeps its full
             // intensity down to MinLightSunY. Below that, the light keeps its elevation and fades to 0.

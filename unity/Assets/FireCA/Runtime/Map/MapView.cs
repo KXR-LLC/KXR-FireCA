@@ -12,6 +12,9 @@ namespace FireCA
         public float XM, ZM, ElevationM, SlopePct;
         public int FuelCode;
         public string FuelName;
+        /// <summary>True when the Scenario has a georeference. Then LatitudeDeg and LongitudeDeg hold the place of the pointer.</summary>
+        public bool HasLatLon;
+        public double LatitudeDeg, LongitudeDeg;
     }
 
     /// <summary>
@@ -316,11 +319,16 @@ namespace FireCA
             readout.SlopePct = Mathf.Sqrt(dx * dx + dz * dz) * 100f;
             readout.FuelCode = s.Fuel[j * n + i];
             readout.FuelName = FuelCodes.NameOf(readout.FuelCode);
+            readout.HasLatLon = s.Data != null && s.Data.TryLatLon(world.x, world.y, out readout.LatitudeDeg, out readout.LongitudeDeg);
             return readout;
         }
 
+        /// <summary>
+        /// The text of the pointer readout. A Scenario with a georeference gives the latitude and the longitude
+        /// (decision D50). Another Scenario gives the distance east and north of its corner.
+        /// </summary>
         public static string ReadoutLine(in MapReadout r) => r.Inside
-            ? $"East {r.XM:F0} m   North {r.ZM:F0} m   elevation {Units.Elevation(r.ElevationM)}   slope {r.SlopePct:F0} %   fuel {r.FuelName}"
+            ? $"{(r.HasLatLon ? Geo.Format(r.LatitudeDeg, r.LongitudeDeg) : $"East {r.XM:F0} m   North {r.ZM:F0} m")}   elevation {Units.Elevation(r.ElevationM)}   slope {r.SlopePct:F0} %   fuel {r.FuelName}"
             : "";
 
         // ---- the Map Shader ----

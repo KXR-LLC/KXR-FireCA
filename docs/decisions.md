@@ -1199,3 +1199,32 @@ The benchmark of the Windows player of release 0.6.1 at 2560 x 1440 on one RTX 5
 - The other Overlays keep the burn scar above them (decision D11).
 - The test measures the arrows on the Map View. The arrows of the 3D terrain use the same function and were checked on a screen capture only.
 - In the 3D view, the Wind Particles cover a large part of the terrain and of the arrows at the default settings.
+
+## D50: Latitude and longitude, the start of a run, and the night darkening
+
+**Question.** Group D of the review of release 0.6.1 (`review-2026-12.md`) has three points. The pointer readout gave a position in meters from the corner of the Scenario, and a fire practitioner works with latitude and longitude. A run started on the day and at the hour of the Scenario file, with no control. The 3D view goes dark at night (decision D42), and a user who studies the fire at night then sees little of the terrain. What does the app add?
+
+**Answer.**
+
+1. `scenario.json` has the optional object `georeference` with the fields `utmZone`, `northernHemisphere`, `originEastingM`, `originNorthingM`, and `datum`. The origin is the UTM coordinate of the corner at X = 0 and Z = 0. A `utmZone` of 0, or no object, means that the Scenario has no place on the Earth.
+2. `Geo.UtmToLatLon` converts a UTM coordinate to latitude and longitude with the series of Krueger to the third order, on the GRS 80 ellipsoid. The app does not shift the datum, so the result is in the datum of the Scenario. NAD83 and WGS 84 differ by about 1 m to 2 m in the United States.
+3. The pointer readout of the Map View gives the latitude and the longitude in decimal degrees with 5 decimals, for example "39.57800 N   107.41000 W". One unit of the last decimal is about 1 m. A Scenario with no georeference gives East and North in meters, as before.
+4. `south-canyon` has a georeference: UTM zone 13 north, origin 288914 m E and 4379600 m N, datum NAD83. `tools/import_canyon.py` writes the object when the rasters are in a UTM zone.
+5. The user sets the start date and the start solar time of a run with two sliders in the "Scenario" group of the Tools tab. The values take effect at the next Reset. `FireCAApp.SetStart` holds the values, and the load of another Scenario clears them.
+6. The start date changes `dayOfYear`, and the start time changes `startSolarHour`. The wind table and the ignitions of the Scenario count their hours from Sim Clock zero, so they move with the start time.
+7. The Action Log holds the start date and the start time of a run that does not use the values of the Scenario, so a replay gives the same run.
+8. The switch "Dark 3D view at night" is on the Display tab, in the group "Units and scale". The default is on. With the switch off, the sun of the display does not go under an elevation of 25 degrees, on its azimuth, and the light keeps its full intensity. The 25 degrees are an **Assumption**.
+9. The switch changes the display only. The Insolation, the fuel moisture, and `SunDirection` of the simulation do not change.
+
+**Reason.** A position in latitude and longitude is the position that a GPS unit and a map give. The date and the hour decide the sun, the air temperature, and the relative humidity, so they are the first inputs that a user changes. The light of the day at night shows the terrain under a fire that burns through the night.
+
+**Results.** The center of `south-canyon` converts to 39.578004 N and 107.4100 W. The import script gives 39.578004 N from a different series, and `data/south-canyon/README.md` gives 39.5780 N, 107.4100 W. A conversion to UTM and back returns the point within 1 mm.
+
+**Open points.**
+
+- The Probe Panel, the Measurements, and the Orders do not show latitude and longitude.
+- The readout has decimal degrees only. Degrees and decimal minutes, which aircraft use, are not built.
+- The app does not convert NAD83 to WGS 84.
+- The start time is a solar time. The app has no time zone and no daylight saving time.
+- The sky of the 3D view with the switch off was not checked on a screen at night.
+- `synthetic-canyon-01` and `test-canyon-512` have no georeference.

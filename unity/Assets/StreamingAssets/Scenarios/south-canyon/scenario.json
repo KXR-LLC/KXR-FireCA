@@ -7,6 +7,13 @@
   "latitudeDeg": 39.578,
   "dayOfYear": 187,
   "startSolarHour": 12.0,
+  "georeference": {
+    "utmZone": 13,
+    "northernHemisphere": true,
+    "originEastingM": 288914.0,
+    "originNorthingM": 4379600.0,
+    "datum": "NAD83"
+  },
   "weather": {
     "tempMaxC": 32.0,
     "tempMinC": 15.0,

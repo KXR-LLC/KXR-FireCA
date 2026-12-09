@@ -429,7 +429,19 @@ namespace FireCA
         DemoRun _demo;
         UiButton _demoButton, _playTextButton, _pauseTextButton;
         Label _clockReadout;
-        UiSlider _timeScale, _orbitPeriod;
+        UiSlider _timeScale, _orbitPeriod, _startDay, _startHour;
+        Label _startNote;
+
+        /// <summary>A day of the year as a date: "Jul 6". The year has 365 days.</summary>
+        public static string DayOfYearText(int dayOfYear) =>
+            new DateTime(2001, 1, 1).AddDays(Mathf.Clamp(dayOfYear, 1, 365) - 1).ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>A solar hour as a clock time: "13:30".</summary>
+        public static string HourText(float hour)
+        {
+            int minutes = Mathf.RoundToInt(hour * 60f);
+            return $"{minutes / 60 % 24:00}:{minutes % 60:00}";
+        }
         UiSwitch _igniteSwitch, _orbitSwitch;
         Label _sliceRange;
 
@@ -445,6 +457,14 @@ namespace FireCA
             columns[0].Add(UiButton.RowOf(
                 new UiButton("Load", () => { if (!string.IsNullOrEmpty(_scenarioList.Value)) _app.LoadScenario(_scenarioList.Value); }, true),
                 new UiButton("Reset", () => _app.ResetScenario())));
+            // The start of a run (decision D50). The values take effect at the next reset.
+            _startDay = Slider(columns[0], "Start date", "start-day", 1f, 365f, _app.StartDay ?? _app.ScenarioStartDay,
+                v => DayOfYearText(Mathf.RoundToInt(v)), v => { _app.SetStart(Mathf.RoundToInt(v), _app.StartHour); RefreshScenario(); }, 1f);
+            _startHour = Slider(columns[0], "Start time (solar)", "start-hour", 0f, 23.5f, _app.StartHour ?? _app.ScenarioStartHour,
+                HourText, v => { _app.SetStart(_app.StartDay, v); RefreshScenario(); }, 0.5f);
+            _startNote = UiStyle.Text_("", "fc-help");
+            _startNote.name = "start-note";
+            columns[0].Add(_startNote);
             _demo = FindFirstObjectByType<DemoRun>();
             if (_demo != null)
             {
@@ -784,6 +804,7 @@ namespace FireCA
             // The Unit System and the Presentation scale (docs/06-instruction-tools.md, "Presentation Rules").
             Group(columns[1], "Units and scale");
             _unitSwitch = Switch(columns[1], "US fire units (off is SI)", "unit-system", !Units.IsSI, on => Units.Set(on ? UnitSystem.USFire : UnitSystem.SI));
+            Switch(columns[1], "Dark 3D view at night", "night-darkening", _app.NightDarkening, on => _app.NightDarkening = on);
             if (_map != null)
                 Slider(columns[1], "Presentation scale", "presentation-scale", MapView.MinPresentationScale, MapView.MaxPresentationScale,
                     _map.PresentationScale, v => v.ToString("F2"), v => _map.PresentationScale = v, 0.25f);
@@ -1131,6 +1152,15 @@ namespace FireCA
                 return;
             }
             _scenarioStatus.RemoveFromClassList("fc-error");
+            if (_startDay != null && _app.Scenario != null)
+            {
+                // The sliders show the start that the next reset gives.
+                _startDay.Sync(_app.StartDay ?? _app.ScenarioStartDay);
+                _startHour.Sync(_app.StartHour ?? _app.ScenarioStartHour);
+                _startNote.text = _app.StartIsPending
+                    ? $"The next run starts on {DayOfYearText(_app.StartDay ?? _app.ScenarioStartDay)} at {HourText(_app.StartHour ?? _app.ScenarioStartHour)}. Select Reset to start it."
+                    : "A change of the start date or the start time takes effect at the next Reset.";
+            }
             if (_app.Scenario == null)
             {
                 _scenarioStatus.text = "No Scenario is loaded.";
