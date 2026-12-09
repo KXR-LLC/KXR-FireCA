@@ -94,6 +94,27 @@ float FireCA_ArrivalPeriod(int2 cell, int cells)
     return since < 0.0 ? -1.0 : floor(since / FIRECA_ARRIVAL_LINE_S);
 }
 
+// The wind speed at which an arrow of the Surface Wind has its full length, m/s (Overlays.ArrowFullSpeedMps).
+#define FIRECA_ARROW_FULL_SPEED 12.0
+
+// True inside the arrow of a wind (docs/decisions.md, decision D49). local is the position in the square of the
+// arrow, from -0.5 to 0.5 on each axis. The arrow points where the wind goes. The length of the arrow rises with the
+// speed: 35 percent of the full length in a calm, and the full length at FIRECA_ARROW_FULL_SPEED. lineHalf is the
+// half width of the shaft, in the units of local.
+bool FireCA_WindArrow(float2 local, float2 wind, float lineHalf)
+{
+    float speed = length(wind);
+    if (speed <= 0.05)
+        return false;
+    float2 d = wind / speed;
+    float size = lerp(0.35, 1.0, saturate(speed / FIRECA_ARROW_FULL_SPEED));
+    float along = dot(local, d) / size;
+    float across = abs(local.x * d.y - local.y * d.x) / size;
+    bool shaft = along > -0.42 && along < 0.18 && across < max(0.03, lineHalf / size);
+    bool head = along >= 0.18 && along < 0.44 && across < (0.44 - along) * 0.55;
+    return shaft || head;
+}
+
 // True in a cell with no fuel that the burned ground surrounds.
 bool FireCA_Enclosed(int2 cell)
 {
@@ -129,7 +150,7 @@ void FireCA_ApplyOverlay(int overlay, float opacity, float2 worldXZ, int2 cell, 
         }
         else if (overlay == FIRECA_OVERLAY_SURFACE_WIND)
         {
-            // 0 to 20 m/s, with direction arrows on a 128 m spacing.
+            // 0 to 20 m/s, with direction arrows on a 128 m spacing. The length of an arrow rises with the speed.
             float2 wind = _FireCA_SurfaceWind.SampleLevel(fireca_linear_clamp_sampler, uv, 0).xy;
             overlayColor = FireCA_ColorMap(length(wind) / 20.0);
             float spacing = max(arrowSpacingM, 1.0);
@@ -137,20 +158,13 @@ void FireCA_ApplyOverlay(int overlay, float opacity, float2 worldXZ, int2 cell, 
             float2 local = frac(grid) - 0.5;
             float2 centerUv = (floor(grid) + 0.5) * spacing * _FireCA_GridParams.z;
             float2 centerWind = _FireCA_SurfaceWind.SampleLevel(fireca_linear_clamp_sampler, centerUv, 0).xy;
-            float centerSpeed = length(centerWind);
-            if (centerSpeed > 0.05 && arrowSpacingM > 0.0)
+            // The Overlay and its arrows stay in view over the burn scar (docs/decisions.md, decision D49).
+            scarWeight = 1.0 - opacity;
+            if (arrowSpacingM > 0.0 && FireCA_WindArrow(local, centerWind, 0.035))
             {
-                // The arrow points where the wind goes.
-                float2 d = centerWind / centerSpeed;
-                float alongArrow = dot(local, d);
-                float acrossArrow = abs(local.x * d.y - local.y * d.x);
-                bool shaft = alongArrow > -0.36 && alongArrow < 0.16 && acrossArrow < 0.035;
-                bool head = alongArrow >= 0.16 && alongArrow < 0.40 && acrossArrow < (0.40 - alongArrow) * 0.55;
-                if (shaft || head)
-                {
-                    overlayColor = float3(0.95, 0.95, 0.95);
-                    overlayWeight = 1.0;
-                }
+                overlayColor = float3(0.95, 0.95, 0.95);
+                overlayWeight = 1.0;
+                scarWeight = 0.0;
             }
         }
         else if (overlay == FIRECA_OVERLAY_INSOLATION)

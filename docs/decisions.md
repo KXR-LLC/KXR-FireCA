@@ -1177,3 +1177,25 @@ The benchmark of the Windows player of release 0.6.1 at 2560 x 1440 on one RTX 5
 - A road or a river that leaves the Fire Grid is never enclosed, so it stays a line with no burn through the burned ground.
 - An enclosed cell has no Arrival Time, so the Arrival time Overlay gives it the ash color and no color of the color map.
 - A Ghost Run outline does not use the Enclosed Mask.
+
+## D49: Wind arrows with a length by the speed on the 3D terrain
+
+**Question.** Group C of the review of release 0.6.1 (`review-2026-12.md`) has two points. The arrows of the Surface wind Overlay on the 3D terrain had one length, and the arrows of the Map View had a length that rises with the speed, so the two views did not agree. The burn scar draws above the Overlay, so the Surface wind Overlay and its arrows were not in view over the burned ground, where the wind matters most. What does the 3D terrain draw?
+
+**Answer.**
+
+1. One function draws the arrow of both views, `FireCA_WindArrow` in `FireCATerrain.hlsl`. The length of an arrow rises with the speed in a straight line: 35 percent of the full length in a calm, and the full length at 12 m/s (23 kt) and over. `Overlays.ArrowFullSpeedMps` and `Overlays.ArrowCalmShare` hold the two values.
+2. A wind under 0.05 m/s has no arrow.
+3. The legend shows a line of the full length with the text "Wind arrow, full length: 23 kt or more" and a line of the shortest length with the text "Wind arrow, shortest: calm". The speed follows the Unit System. The two lines are on show with the Surface wind Overlay of the 3D view, and with the Surface Wind arrows of the Map View.
+4. While the Surface wind Overlay is selected, the terrain shader multiplies the burn scar by `1 - opacity`, as decision D11 does for the Arrival time Overlay. An arrow has no burn scar over it.
+5. The fire glow stays above the Overlay, so the flaming cells stay in view.
+
+**Reason.** A reader compares arrows between the two views, so the two views must use one rule. The length range from 35 to 100 percent keeps the direction of a light wind readable.
+
+**Results.** On the Map View at 2 m per pixel, the arrows of a uniform wind cover 2762 pixels at 0.5 m/s, 8604 pixels at 6 m/s, 18978 pixels at 12 m/s, and 18978 pixels at 24 m/s.
+
+**Open points.**
+
+- The other Overlays keep the burn scar above them (decision D11).
+- The test measures the arrows on the Map View. The arrows of the 3D terrain use the same function and were checked on a screen capture only.
+- In the 3D view, the Wind Particles cover a large part of the terrain and of the arrows at the default settings.

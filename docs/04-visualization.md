@@ -49,7 +49,7 @@ The Control Panel selects one Overlay or none. Each scalar Overlay uses the same
 | Rate of spread | Spread A, channel 1 | 0.001 to 5 m/s, logarithmic |
 | Flame length | Spread B, channel 3 | 0 to 20 m |
 | Arrival time | Arrival Time | One color map from the first ignition to the Sim Clock value, with a dark line where the fire was at each 6 hours (decision D48 in `decisions.md`) |
-| Surface wind | Surface Wind | 0 to 20 m/s, with direction arrows on a 128 m spacing |
+| Surface wind | Surface Wind | 0 to 20 m/s, with direction arrows on a 128 m spacing. The length of an arrow rises with the speed, up to 12 m/s. The Overlay stays in view over the burn scar (decision D49 in `decisions.md`). |
 | Air temperature | Elevation and Weather Model uniforms | `tempMinC` - 10 to `tempMaxC` + 5 |
 | Relative humidity | Elevation and Weather Model uniforms | 0 to 100 percent |
 | Insolation | Insolation | 0 to 1100 W/m2 |

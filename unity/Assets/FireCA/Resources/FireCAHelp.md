@@ -212,7 +212,7 @@ An Overlay colors the terrain with one data layer. The legend at the bottom left
 | Rate of spread | The head rate of spread that a fire has, or would have, in each cell |
 | Flame length | The head flame length that a fire has, or would have, in each cell |
 | Arrival time | The time at which the fire reached each cell. The colors go from the first ignition to now, and a dark line shows where the fire was at each 6 hours. |
-| Surface wind | The wind speed at 6.1 m above the ground |
+| Surface wind | The wind speed at 6.1 m above the ground The length of an arrow rises with the wind speed, and the legend gives the speed of the longest arrow. The Overlay stays in view over the burned ground. |
 | Air temperature | The air temperature of each cell |
 | Relative humidity | The relative humidity of each cell |
 | Insolation | The power of the sunlight on each cell |

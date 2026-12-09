@@ -314,19 +314,8 @@ Shader "FireCA/MapView"
                     float2 local = frac(grid) - 0.5;
                     float2 centerUv = (floor(grid) + 0.5) * spacing * _FireCA_GridParams.z;
                     float2 wind = _FireCA_SurfaceWind.SampleLevel(fireca_linear_clamp_sampler, centerUv, 0).xy;
-                    float speed = length(wind);
-                    if (speed > 0.05)
-                    {
-                        float2 d = wind / speed;
-                        float size = lerp(0.35, 1.0, saturate(speed / 12.0));
-                        float along = dot(local, d) / size;
-                        float across = abs(local.x * d.y - local.y * d.x) / size;
-                        float lineHalf = max(0.03, 0.9 * mpp / spacing / size);
-                        bool shaft = along > -0.42 && along < 0.18 && across < lineHalf;
-                        bool head = along >= 0.18 && along < 0.44 && across < (0.44 - along) * 0.55;
-                        if (shaft || head)
-                            color = _MapWindColor.rgb;
-                    }
+                    if (FireCA_WindArrow(local, wind, 0.9 * mpp / spacing))
+                        color = _MapWindColor.rgb;
                 }
 
                 return float4(color, 1.0);

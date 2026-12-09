@@ -228,6 +228,47 @@ namespace FireCA.Tests
             Assert.AreEqual("now", _panel.ArrivalEndText());
         }
 
+        // ---- the arrows of the Surface Wind (decision D49) ----
+
+        Color32[] _noArrows;
+
+        // The count of the pixels that the arrows of a wind change on the Map View.
+        int CountWindPixels(Vector2 wind)
+        {
+            _map.WindArrowsVisible = false;
+            _noArrows ??= RenderMap();
+            _app.Weather.FillSurfaceWind(wind);
+            _map.WindArrowsVisible = true;
+            Color32[] pixels = RenderMap();
+            _map.WindArrowsVisible = false;
+            int count = 0;
+            for (int k = 0; k < pixels.Length; k++)
+                if (pixels[k].r != _noArrows[k].r || pixels[k].g != _noArrows[k].g || pixels[k].b != _noArrows[k].b) count++;
+            return count;
+        }
+
+        [UnityTest]
+        public IEnumerator WindArrows_TheLengthRisesWithTheSpeed_UpToTheFullSpeed()
+        {
+            Load("display-arrows", (i, j) => 1);
+            yield return null;
+            int calm = CountWindPixels(new Vector2(0.5f, 0f));
+            int half = CountWindPixels(new Vector2(Overlays.ArrowFullSpeedMps * 0.5f, 0f));
+            int full = CountWindPixels(new Vector2(Overlays.ArrowFullSpeedMps, 0f));
+            int over = CountWindPixels(new Vector2(Overlays.ArrowFullSpeedMps * 2f, 0f));
+            Debug.Log($"[FireCA test] Wind arrow pixels: {calm} at 0.5 m/s, {half} at 6 m/s, {full} at 12 m/s, {over} at 24 m/s.");
+            Assert.Greater(calm, 0, "A light wind has an arrow.");
+            Assert.Greater(half, calm * 1.3f, "The arrow of 6 m/s must be longer than the arrow of a light wind.");
+            Assert.Greater(full, half * 1.3f, "The arrow of 12 m/s must be longer than the arrow of 6 m/s.");
+            Assert.AreEqual(full, over, full * 0.02f, "An arrow does not grow past the full speed.");
+            Assert.AreEqual(0, CountWindPixels(Vector2.zero), "No wind has no arrow.");
+            // The legend names the speed of the full arrow in the Unit System.
+            Units.Set(UnitSystem.USFire);
+            StringAssert.Contains("23 kt or more", ControlPanel.WindArrowTexts()[0]);
+            Units.Set(UnitSystem.SI);
+            StringAssert.Contains("12 m/s or more", ControlPanel.WindArrowTexts()[0]);
+        }
+
         // ---- the Enclosed Mask ----
 
         // Scenario: fuel 1 with two groups of cells with no fuel: a block of 8 x 8 cells at 40 m east of the center,

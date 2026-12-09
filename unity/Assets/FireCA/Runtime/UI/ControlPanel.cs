@@ -312,7 +312,7 @@ namespace FireCA
         /// <summary>The Overlay of the Main View: the Map Overlay, or the Overlay of the 3D view.</summary>
         OverlayInfo MainOverlay => _map != null && _map.MapIsMain ? _map.MapOverlay : _app.Overlays.Selected;
         string MainOverlayKey => (_map != null && _map.MapIsMain ? "map:" : "") + (MainOverlay != null ? MainOverlay.Name : Overlays.NoneName)
-            + (_app != null && _app.LessonMode ? ":lesson" : "");
+            + (_app != null && _app.LessonMode ? ":lesson" : "") + (_map != null && _map.WindArrowsVisible ? ":arrows" : "");
 
         // ---- Annotations group ----
 
@@ -882,6 +882,8 @@ namespace FireCA
                 ends.Add(last);
                 _legend.Add(ends);
             }
+            // The 3D view draws the arrows with the Surface wind Overlay. The Map View has its own switch.
+            if (!mapMain && overlay.Name == "Surface wind") AddWindArrows();
             if (mapMain) AddMapSymbols();
             foreach (VisualElement child in _legend.Query<VisualElement>().Build()) child.pickingMode = PickingMode.Ignore;
         }
@@ -915,6 +917,7 @@ namespace FireCA
                 marks.Add(UiStyle.Text_(k == 3 ? $"{text} {Units.RateOfSpreadUnit}" : text, "fc-mono", "fc-small", "fc-dim"));
             }
             _legend.Add(marks);
+            if (_map.WindArrowsVisible) AddWindArrows();
             _legend.Add(Swatch(UiStyle.Fire, MapSymbolNames[1]));
             _legend.Add(Swatch(UiStyle.Hex(0x3A3A3A), MapSymbolNames[2]));
             if (_app.LessonMode)
@@ -929,6 +932,26 @@ namespace FireCA
         }
 
         Texture2D _perimeterScale;
+
+        /// <summary>The two lines of the legend that give the speed of the longest and of the shortest wind arrow (decision D49).</summary>
+        public static string[] WindArrowTexts() => new[]
+        {
+            $"Wind arrow, full length: {Units.WindSpeedValue(Overlays.ArrowFullSpeedMps):F0} {Units.WindSpeedUnit} or more",
+            "Wind arrow, shortest: calm",
+        };
+
+        void AddWindArrows()
+        {
+            string[] texts = WindArrowTexts();
+            Color color = _map != null && _map.MapIsMain ? UiStyle.Wind : new Color(0.95f, 0.95f, 0.95f);
+            VisualElement full = Swatch(color, texts[0], SwatchShape.Line);
+            full.ElementAt(0).style.width = 28;
+            VisualElement calm = Swatch(color, texts[1], SwatchShape.Line);
+            calm.ElementAt(0).style.width = 28 * Overlays.ArrowCalmShare;
+            calm.ElementAt(0).style.marginRight = 8 + 28 * (1f - Overlays.ArrowCalmShare);
+            _legend.Add(full);
+            _legend.Add(calm);
+        }
 
         static Texture2D BuildPerimeterScale()
         {
