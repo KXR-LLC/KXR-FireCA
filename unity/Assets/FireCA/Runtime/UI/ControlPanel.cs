@@ -36,6 +36,16 @@ namespace FireCA
         UiSelect _scenarioList, _overlayList;
         UiButton _modeButton;
         string _legendOverlay;
+        Label _arrivalEnd;
+
+        /// <summary>The text at the right end of the color map of the Arrival time Overlay: the time from the first ignition to now.</summary>
+        public string ArrivalEndText()
+        {
+            double start = _app != null && _app.Spread != null ? _app.Spread.FirstIgnitionTime : double.PositiveInfinity;
+            if (double.IsInfinity(start)) return "now";
+            double hours = Math.Max(_app.Clock.Seconds - start, 0.0) / 3600.0;
+            return "now, " + hours.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " h";
+        }
 
         /// <summary>The text of the Scenario status line. A failed validation check shows here.</summary>
         public string StatusText => _scenarioStatus != null ? _scenarioStatus.text : "";
@@ -822,6 +832,7 @@ namespace FireCA
         {
             if (_legend == null || _app == null) return;
             _legend.Clear();
+            _arrivalEnd = null;
             OverlayInfo overlay = MainOverlay;
             _legendOverlay = MainOverlayKey;
             bool mapMain = _map != null && _map.MapIsMain;
@@ -862,10 +873,13 @@ namespace FireCA
                 var ends = UiStyle.Row("fc-between");
                 ends.style.marginTop = 4;
                 string[] range = rangeText.Split(new[] { " to " }, StringSplitOptions.None);
-                // The color map of the Arrival time Overlay spans 6 simulated hours, then repeats.
-                ends.Add(UiStyle.Text_(range.Length == 2 ? range[0] : "0 h", "fc-mono", "fc-small", "fc-dim"));
-                ends.Add(UiStyle.Text_(unit, "fc-mono", "fc-small", "fc-dim"));
-                ends.Add(UiStyle.Text_(range.Length == 2 ? range[1].Split(',')[0] : "6 h", "fc-mono", "fc-small", "fc-dim"));
+                bool arrival = overlay.Name == "Arrival time";
+                // The color map of the Arrival time Overlay spans the time from the first ignition to the Sim Clock value (decision D48).
+                ends.Add(UiStyle.Text_(arrival ? "first ignition" : range.Length == 2 ? range[0] : "", "fc-mono", "fc-small", "fc-dim"));
+                ends.Add(UiStyle.Text_(arrival ? "" : unit, "fc-mono", "fc-small", "fc-dim"));
+                Label last = UiStyle.Text_(arrival ? ArrivalEndText() : range.Length == 2 ? range[1].Split(',')[0] : "", "fc-mono", "fc-small", "fc-dim");
+                if (arrival) _arrivalEnd = last;
+                ends.Add(last);
                 _legend.Add(ends);
             }
             if (mapMain) AddMapSymbols();
@@ -875,7 +889,7 @@ namespace FireCA
         /// <summary>The names of the map symbols in the legend, in order. The symbols of Lesson Mode follow the first three.</summary>
         public static readonly string[] MapSymbolNames =
         {
-            "Fire perimeter", "Flaming now", "Burned",
+            "Fire perimeter, color by its rate of spread", "Flaming now", "Burned, with enclosed ground that has no fuel",
             "Spot Fire, for 5 minutes", "Fireline", "Fireline that the fire crossed", "Retardant", "Water, half is gone after about 20 minutes",
         };
 
@@ -885,7 +899,22 @@ namespace FireCA
             var caption = UiStyle.Caption("Map symbols");
             if (_legend.childCount > 0) caption.style.marginTop = 10;
             _legend.Add(caption);
-            _legend.Add(Swatch(Color.white, MapSymbolNames[0], SwatchShape.Line));
+            // The fire perimeter: its color scale, with the rate of spread at four places of the scale (decision D48).
+            _legend.Add(UiStyle.Text_(MapSymbolNames[0], "fc-small"));
+            _perimeterScale ??= BuildPerimeterScale();
+            var scale = new Image { image = _perimeterScale, scaleMode = ScaleMode.StretchToFill };
+            scale.AddToClassList("fc-legend-bar");
+            scale.style.height = 6;
+            _legend.Add(scale);
+            var marks = UiStyle.Row("fc-between");
+            marks.style.marginBottom = 4;
+            for (int k = 0; k <= 3; k++)
+            {
+                double value = Units.RateOfSpreadValue(MapView.EdgeRateAt(k / 3f));
+                string text = k == 0 ? "stopped" : value.ToString(value < 9.5 ? "F1" : "F0", System.Globalization.CultureInfo.InvariantCulture);
+                marks.Add(UiStyle.Text_(k == 3 ? $"{text} {Units.RateOfSpreadUnit}" : text, "fc-mono", "fc-small", "fc-dim"));
+            }
+            _legend.Add(marks);
             _legend.Add(Swatch(UiStyle.Fire, MapSymbolNames[1]));
             _legend.Add(Swatch(UiStyle.Hex(0x3A3A3A), MapSymbolNames[2]));
             if (_app.LessonMode)
@@ -897,6 +926,19 @@ namespace FireCA
                 _legend.Add(Swatch(SuppressionUi.WaterColor, MapSymbolNames[7]));
             }
             foreach (VisualElement child in _legend.Query<VisualElement>().Build()) child.pickingMode = PickingMode.Ignore;
+        }
+
+        Texture2D _perimeterScale;
+
+        static Texture2D BuildPerimeterScale()
+        {
+            const int width = 96;
+            var texture = new Texture2D(width, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            var pixels = new Color[width];
+            for (int k = 0; k < width; k++) pixels[k] = MapView.PerimeterColor(MapView.EdgeRateAt(k / (width - 1f))).gamma;
+            texture.SetPixels(pixels);
+            texture.Apply(false, true);
+            return texture;
         }
 
         enum SwatchShape { Box, Line, Ring }
@@ -1033,6 +1075,7 @@ namespace FireCA
             string selected = _app.Overlays.Selected != null ? _app.Overlays.Selected.Name : Overlays.NoneName;
             _overlayList.SetValueWithoutNotify(selected);
             if (_legendOverlay != MainOverlayKey) RefreshLegend();
+            if (_arrivalEnd != null) _arrivalEnd.text = ArrivalEndText();
             if (_tools != null)
                 foreach (var (tool, toggle) in _toolToggles) toggle.SetValueWithoutNotify(_tools.ActiveTool == tool);
             if (_unitSwitch != null) _unitSwitch.SetValueWithoutNotify(!Units.IsSI);

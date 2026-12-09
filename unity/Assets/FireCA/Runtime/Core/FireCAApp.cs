@@ -46,6 +46,8 @@ namespace FireCA
         public SimClock Clock { get; } = new SimClock();
         public WeatherModel Weather { get; private set; }
         public SpreadSolver Spread { get; private set; }
+        /// <summary>The Enclosed Mask of the loaded Scenario (decision D48).</summary>
+        public EnclosedMask Enclosed { get; private set; }
         public WindSolver Wind { get; private set; }
         /// <summary>
         /// When false, the next Scenario load turns the Wind Solver off, and the Weather Model fills the Surface Wind
@@ -467,6 +469,7 @@ namespace FireCA
 
         void OnDestroy()
         {
+            Enclosed?.Dispose();
             Spread?.Dispose();
             Nest?.Dispose();
             Wind?.Dispose();
@@ -491,7 +494,8 @@ namespace FireCA
             }
             // The light of the display follows the Sim Clock in each frame (decision D42).
             Weather?.UpdateDisplaySun(Clock.Seconds);
-            Overlays.BindFire(Registry, (float)Clock.Seconds, Spread.SourceHoldS);
+            Overlays.BindFire(Registry, (float)Clock.Seconds, Spread.SourceHoldS, Spread.FirstIgnitionTime);
+            Enclosed?.Update(Spread, Registry, Clock.Seconds, Spread.FireSerial);
             Overlays.BindWeather(Registry, Weather);
             Overlays.BindWind(Registry, Nest);
         }
@@ -567,6 +571,8 @@ namespace FireCA
             watch ??= Stopwatch.StartNew();
             Spread?.Dispose();
             Spread = null;
+            Enclosed?.Dispose();
+            Enclosed = null;
             Nest?.Dispose();
             Nest = null;
             Wind?.Dispose();
@@ -600,6 +606,7 @@ namespace FireCA
             }
             Spread = new SpreadSolver(spreadCompute, Registry, Weather);
             Spread.Reset();
+            Enclosed = new EnclosedMask(spreadCompute, files.Fuel, files.Grid.FireCells);
             Scheduler = new StepScheduler(Clock, Weather, Wind, Spread, files.Data, files.Grid)
             {
                 LessonMode = _lessonMode, TickStart = OnTickStart, IgnitionApplied = PlaceWindNestAtIgnition,

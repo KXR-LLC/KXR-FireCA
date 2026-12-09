@@ -13,6 +13,9 @@
 #pragma kernel CountNonFiniteKernel
 #pragma kernel ClearTreatmentKernel
 #pragma kernel BreachKernel
+#pragma kernel EnclosedClearKernel
+#pragma kernel EnclosedMarkKernel
+#pragma kernel EnclosedWriteKernel
 // The variant with no keyword does not read the Treatment, so an empty Treatment has no cost (decision D39).
 #pragma multi_compile_local _ FIRECA_TREATMENT
 
@@ -446,4 +449,64 @@ void CountNonFiniteKernel(uint3 id : SV_DispatchThreadID)
     bool4 bad = (bits & 0x7F800000u) == 0x7F800000u;
     if (any(bad))
         InterlockedAdd(_NonFiniteCount[0], 1u);
+}
+
+// ---- The Enclosed Mask (docs/decisions.md, decision D48) ----
+// A group is a set of cells with no fuel that touch on an edge. The CPU numbers the groups from 1 at the load of the
+// Scenario. A group is open when a burnable cell next to it is not burned at the Sim Clock value. A group that is not
+// open is enclosed, and the display draws its cells as burned. The Spread Solver does not read the mask.
+
+int _EnclosedGridSize;
+int _EnclosedGroupCount;
+float _EnclosedClock;
+Texture2D<float> _EnclosedGroups;       // R16_UNorm: the group number of a cell, or 0
+RWStructuredBuffer<uint> _EnclosedOpen; // 1 for an open group
+RWTexture2D<float> _EnclosedOut;
+
+uint EnclosedGroup(int2 cell)
+{
+    return (uint)(_EnclosedGroups.Load(int3(cell, 0)) * 65535.0 + 0.5);
+}
+
+[numthreads(64, 1, 1)]
+void EnclosedClearKernel(uint3 id : SV_DispatchThreadID)
+{
+    if ((int)id.x <= _EnclosedGroupCount)
+        _EnclosedOpen[id.x] = 0u;
+}
+
+// An unburned burnable cell opens each group next to it. Several threads can write the same 1 to one group.
+[numthreads(8, 8, 1)]
+void EnclosedMarkKernel(uint3 id : SV_DispatchThreadID)
+{
+    int2 cell = int2(id.xy);
+    if (cell.x >= _EnclosedGridSize || cell.y >= _EnclosedGridSize)
+        return;
+    if (!FireCA_IsBurnable(FireCA_LoadFuelCode(_Fuel, cell)))
+        return;
+    float arrival = _ArrivalRead.Load(int3(cell, 0));
+    if (arrival < 1.0e29 && arrival <= _EnclosedClock)
+        return;
+    for (int j = -1; j <= 1; j++)
+    {
+        for (int i = -1; i <= 1; i++)
+        {
+            int2 n = cell + int2(i, j);
+            if (n.x < 0 || n.y < 0 || n.x >= _EnclosedGridSize || n.y >= _EnclosedGridSize)
+                continue;
+            uint group = EnclosedGroup(n);
+            if (group > 0u)
+                _EnclosedOpen[group] = 1u;
+        }
+    }
+}
+
+[numthreads(8, 8, 1)]
+void EnclosedWriteKernel(uint3 id : SV_DispatchThreadID)
+{
+    int2 cell = int2(id.xy);
+    if (cell.x >= _EnclosedGridSize || cell.y >= _EnclosedGridSize)
+        return;
+    uint group = EnclosedGroup(cell);
+    _EnclosedOut[cell] = (group > 0u && _EnclosedOpen[group] == 0u) ? 1.0 : 0.0;
 }

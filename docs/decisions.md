@@ -1147,3 +1147,33 @@ The benchmark of the Windows player of release 0.6.1 at 2560 x 1440 on one RTX 5
 - The tooltips of the Probe Panel, the Graph Panel, and the Score Card cover three rows only.
 - The tooltip card was tested with injected pointer events in the Editor. It is not yet seen in a standalone player.
 - The colors of the Overlays do not change in this decision. The fixed palette is group F of `review-2026-12.md`.
+
+## D48: The color of the fire perimeter, the Arrival time Overlay, and the Enclosed Mask
+
+**Question.** Group B of the review of release 0.6.1 (`review-2026-12.md`) asks for three changes to the picture of the fire. The fire perimeter of the Map View was white at each place, so the reviewer did not see where the fire moves and where it stopped. The Arrival time Overlay had bands of 10 minutes and a color map that repeats each 6 hours, so one color was several times of the day. A group of cells with no fuel inside the burn stayed a hole in the burned ground and had its own perimeter line. How does the display show the three things?
+
+**Answer.**
+
+1. The fire perimeter of the Map View has the color of the rate of spread of the fire edge. The scale is logarithmic: black at 1 chain/h and under, red at 5.4 chains/h, yellow at 29 chains/h, and white at 160 chains/h and over. The ends of the scale are `MapView.EdgeRateMinMps` and `MapView.EdgeRateMaxMps`. The scale is an **Assumption**.
+2. The Map Shader computes the rate of the fire edge from the Arrival Time. The edge cell is the newest ignited cell within 1 pixel of the line. The rate is the cell size over the gradient of the Arrival Time at the edge cell. The rate is not the head rate of spread of the Spread A texture, which is the rate that the cell can have and not the rate that the fire had.
+3. An edge that stopped has an old edge cell. The rate is not more than 3 times the pixel size over the age of the edge cell, and the rate is 0 when the edge cell is older than `sourceHoldS`. A stopped edge is black not later than `sourceHoldS` (30 minutes) after the stop.
+4. The Arrival time Overlay has one color map from the first ignition to the Sim Clock value. The colors of the burned ground change while the fire grows. The span of the color map is not under 10 minutes. `SpreadSolver.FirstIgnitionTime` holds the time of the first ignition, and a Snapshot keeps the value.
+5. The Arrival time Overlay has a dark line where the fire was at each 6 hours from the first ignition. The Overlay has no bands of 10 minutes. On the Map View, the line is 3 pixels wide.
+6. The Enclosed Mask marks each cell with no fuel that the burned ground surrounds. A group is a set of cells with no fuel that touch on an edge. At the load of a Scenario, `EnclosedMask.LabelGroups` gives each group a number. A group is enclosed when no burnable cell next to it, on an edge or on a corner, is unburned at the Sim Clock value. A group that touches the edge of the Fire Grid is never enclosed. The limit is 65534 groups.
+7. Three kernels of `Spread.compute` write the Enclosed Mask. The app updates the mask after a change of the Sim Clock or of the fire, and not more often than each 0.2 seconds.
+8. The terrain shader draws an enclosed cell in the ash color of the burn scar. The Map Shader draws an enclosed cell as burned ground, and the fire perimeter does not go around it.
+9. The Enclosed Mask changes the display only. The Spread Solver does not read the mask. The burned area of the Stats HUD, the fire size Measurement, and the Score Card count the ignited cells only.
+10. The legend of the Map View shows the color scale of the fire perimeter with four values in the Unit System. The legend of the Arrival time Overlay shows the time from the first ignition to now.
+
+**Reason.** The gradient of the Arrival Time is the rate that the fire had at the edge, in the direction of its growth. A fire practitioner draws a fire perimeter around the whole burn, with the rock and the water inside it. One color map over the whole run gives each color one meaning.
+
+**Results.** On a flat plane of fuel model 1 with no wind, the fire edge moves at 1.13 m/min (3.4 chains/h), and the line has the color (205, 42, 33) against an expected (200, 40, 32). `south-canyon` has 724 groups, and the Scenario loads in 0.44 s with the numbering of the groups.
+
+**Open points.**
+
+- The arrows on the fire perimeter that show the direction and the rate of the growth (group B, item 2) are not built.
+- The 3D view has no perimeter line, so the color by the rate of spread is on the Map View only.
+- An enclosed group can be water. A lake inside the burn draws as burned ground.
+- A road or a river that leaves the Fire Grid is never enclosed, so it stays a line with no burn through the burned ground.
+- An enclosed cell has no Arrival Time, so the Arrival time Overlay gives it the ash color and no color of the color map.
+- A Ghost Run outline does not use the Enclosed Mask.

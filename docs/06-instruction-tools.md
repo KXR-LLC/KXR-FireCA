@@ -78,9 +78,9 @@ The Map Shader composes the layers below, from bottom to top.
 | 2 | Hillshade | Normal | Shading from a fixed light at azimuth 315 and elevation 45 degrees |
 | 3 | Map Overlay | The selected Map Overlay | Blends over the base with the Map Overlay opacity |
 | 4 | Contour lines | Elevation | A thin line each 20 m and a thicker line each 100 m |
-| 5 | Burned area | Arrival Time | A flat dark fill on each ignited cell, at 55 percent opacity |
+| 5 | Burned area | Arrival Time, Enclosed Mask | A flat dark fill on each ignited cell and on each cell of the Enclosed Mask, at 55 percent opacity |
 | 6 | Flaming cells | Arrival Time, Spread B | The Fire color of decision D35 on each flaming cell |
-| 7 | Fire perimeter | Arrival Time | A line 3 pixels wide in white with a dark edge, on the border between ignited cells and cells that are not ignited |
+| 7 | Fire perimeter | Arrival Time, Enclosed Mask | A line 3 pixels wide with a dark edge, on the border between burned cells and cells that are not burned. The color is the rate of spread of the fire edge: black for an edge that stopped, then red, yellow, and white (decision D48 in `decisions.md`). |
 | 8 | Ghost Run | Ghost Run texture | A dashed outline in the Ghost color |
 | 9 | Treatment | Treatment (see `07-suppression-spotting.md`) | Firelines, retardant, and water |
 | 10 | Surface wind arrows | Surface Wind | One arrow per 256 m at the default zoom. The arrow length rises with the speed. |

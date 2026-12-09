@@ -32,7 +32,7 @@ namespace FireCA
             new OverlayInfo(2, "Fuel moisture", "percent", "0 to 25", false, true),
             new OverlayInfo(3, "Rate of spread", "m/s", "0.001 to 5, logarithmic", false, true),
             new OverlayInfo(4, "Flame length", "m", "0 to 20", false, true),
-            new OverlayInfo(5, "Arrival time", "min", "bands of 10 simulated minutes", false, true),
+            new OverlayInfo(5, "Arrival time", "h", "from the first ignition to now, with a line each 6 hours", false, true),
             new OverlayInfo(6, "Surface wind", "m/s", "0 to 20", false, true),
             new OverlayInfo(7, "Air temperature", "deg C", "tempMinC - 10 to tempMaxC + 5", false, true),
             new OverlayInfo(8, "Relative humidity", "percent", "0 to 100", false, true),
@@ -107,6 +107,7 @@ namespace FireCA
             Shader.SetGlobalTexture(FuelPaletteId, FuelPalette);
             Shader.SetGlobalVector(GridParamsId, Vector4.zero);
             Shader.SetGlobalTexture(GroundImageId, Texture2D.blackTexture);
+            Shader.SetGlobalTexture("_FireCA_Enclosed", Texture2D.blackTexture);
             Apply();
         }
 
@@ -136,12 +137,14 @@ namespace FireCA
         /// Binds the fire textures and the Sim Clock to the terrain shader. The read copy of the Arrival Time changes
         /// after each Fire step, so the app calls this in each frame.
         /// </summary>
-        public void BindFire(TextureRegistry registry, float simClockSeconds, float sourceHoldS)
+        public void BindFire(TextureRegistry registry, float simClockSeconds, float sourceHoldS, double firstIgnitionSeconds = double.PositiveInfinity)
         {
+            // The Arrival time Overlay starts its color map at the first ignition. With no ignition, the start is the Sim Clock value.
+            float fireStart = double.IsInfinity(firstIgnitionSeconds) ? simClockSeconds : Mathf.Min((float)firstIgnitionSeconds, simClockSeconds);
             Shader.SetGlobalTexture(ArrivalTimeId, registry.Get(SimTextures.ArrivalTime));
             Shader.SetGlobalTexture(SpreadAId, registry.Get(SimTextures.SpreadA));
             Shader.SetGlobalTexture(SpreadBId, registry.Get(SimTextures.SpreadB));
-            Shader.SetGlobalVector(FireParamsId, new Vector4(simClockSeconds, sourceHoldS, EmberFadeS, 0f));
+            Shader.SetGlobalVector(FireParamsId, new Vector4(simClockSeconds, sourceHoldS, EmberFadeS, fireStart));
         }
 
         static readonly int ElevationId = Shader.PropertyToID("_FireCA_Elevation");

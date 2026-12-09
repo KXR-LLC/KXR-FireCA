@@ -65,6 +65,7 @@ Each term has one meaning in the project. Use each term exactly as written.
 | Action Log | The list of user actions of a run, each with the Tick at which the action took effect. |
 | Snapshot | A stored copy of the full simulation state at one Tick. |
 | Ghost Run | The stored Arrival Time of an earlier run from a Snapshot, drawn as an outline for comparison. |
+| Enclosed Mask | The texture that marks each cell with no fuel that the burned ground surrounds. The display draws such a cell as burned. |
 | Baseline Run | The Ghost Run of a run with no suppression actions. |
 | Unit System | The setting that selects SI units or US fire units for every readout. |
 | Treatment | The Fire Grid texture that holds the Firelines, the retardant coverage, and the water coverage. |

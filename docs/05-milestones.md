@@ -145,7 +145,7 @@ The scripted demo run has four beats.
 | 1 | 13:00, paused | Overview, slow orbit | The canyon, the sun shadows, the Wind Particles in the canyon |
 | 2 | 13:00 to 13:40 at 60x | Canyon Mouth | Ignition on the floor, an ellipse that follows the channeled wind |
 | 3 | 13:40 to 14:30 at 60x | Chute | The fire enters the chute and the plume attaches to the slope |
-| 4 | 14:30 to 17:00 at 240x | Top Down, Arrival time Overlay | The whole burn, with 10-minute bands, and the Stats HUD numbers |
+| 4 | 14:30 to 17:00 at 240x | Top Down, Arrival time Overlay | The whole burn in the colors of the Arrival time Overlay (decision D48), and the Stats HUD numbers |
 
 ### Performance targets
 

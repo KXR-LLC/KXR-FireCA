@@ -122,7 +122,7 @@ The 3D view shows the terrain, the Vegetation, the flames, the smoke, and the Wi
 
 # Map View
 
-The Map View is a map of the Scenario with north at the top. The Map View shows the fire perimeter as a white line, the burned area as a dark fill, and the flaming cells in orange. The Map View does not draw smoke or Vegetation, so the Map View shows the fire where the 3D view hides it.
+The Map View is a map of the Scenario with north at the top. The Map View shows the fire perimeter as a line, the burned area as a dark fill, and the flaming cells in orange. The color of the fire perimeter is the rate of spread of the fire edge: black where the edge stopped, then red, yellow, and white where the edge is fastest. The legend shows the scale. Rock, water, and other ground with no fuel that the burned area surrounds draws as burned. The Map View does not draw smoke or Vegetation, so the Map View shows the fire where the 3D view hides it.
 
 ## Main View and Inset
 
@@ -211,7 +211,7 @@ An Overlay colors the terrain with one data layer. The legend at the bottom left
 | Fuel moisture | The 1-h fuel moisture of each cell |
 | Rate of spread | The head rate of spread that a fire has, or would have, in each cell |
 | Flame length | The head flame length that a fire has, or would have, in each cell |
-| Arrival time | The time at which the fire reached each cell, in bands of 10 minutes |
+| Arrival time | The time at which the fire reached each cell. The colors go from the first ignition to now, and a dark line shows where the fire was at each 6 hours. |
 | Surface wind | The wind speed at 6.1 m above the ground |
 | Air temperature | The air temperature of each cell |
 | Relative humidity | The relative humidity of each cell |

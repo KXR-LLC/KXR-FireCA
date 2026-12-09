@@ -88,6 +88,13 @@ namespace FireCA
 
         /// <summary>False when no cell is ignited, or when every ignited cell is burned out.</summary>
         public bool HasFire => _hasIgnition;
+        /// <summary>
+        /// The time of the first ignition since the last clear of the fire, s from the start of the Scenario, or
+        /// positive infinity when no ignition has run. The Arrival time Overlay starts its color map at this time.
+        /// </summary>
+        public double FirstIgnitionTime { get; private set; } = double.PositiveInfinity;
+        /// <summary>A number that changes with each ignition, each clear, and each restore of the fire.</summary>
+        public int FireSerial => _ignitionSerial;
 
         public SpreadSolver(ComputeShader compute, TextureRegistry registry, WeatherModel weather)
         {
@@ -368,12 +375,14 @@ namespace FireCA
             public long StepCount, StepWarnings;
             public bool HasIgnition, HasLastIgnition, TreatmentOn;
             public Vector2 LastIgnitionXZ;
+            public double FirstIgnitionTime;
         }
 
         public State CaptureState() => new State
         {
             FireTime = FireTime, StepCount = StepCount, StepWarnings = StepWarnings, HasIgnition = _hasIgnition,
             HasLastIgnition = LastIgnitionXZ.HasValue, LastIgnitionXZ = LastIgnitionXZ ?? Vector2.zero, TreatmentOn = TreatmentOn,
+            FirstIgnitionTime = FirstIgnitionTime,
         };
 
         /// <summary>
@@ -388,6 +397,7 @@ namespace FireCA
             _hasIgnition = state.HasIgnition;
             LastIgnitionXZ = state.HasLastIgnition ? state.LastIgnitionXZ : (Vector2?)null;
             TreatmentOn = state.TreatmentOn;
+            FirstIgnitionTime = state.FirstIgnitionTime;
             _ignitionSerial++;
             RunBehavior(true);
             SetUniforms(FireTime, 0f, false);
@@ -410,6 +420,7 @@ namespace FireCA
         public void Ignite(Vector2 centerXZ, float radiusM, double time, bool deferStats)
         {
             if (!deferStats) LastIgnitionXZ = centerXZ;
+            FirstIgnitionTime = Math.Min(FirstIgnitionTime, time);
             float cell = GridSpec.FireCellSizeM;
             int reach = Mathf.CeilToInt(radiusM / cell) + 1;
             int ox = Mathf.FloorToInt(centerXZ.x / cell) - reach, oz = Mathf.FloorToInt(centerXZ.y / cell) - reach;
@@ -465,6 +476,7 @@ namespace FireCA
             _cs.Dispatch(_clear, CellGroups, CellGroups, 1);
             WriteHeatFluxCoarse(true);
             _hasIgnition = false;
+            FirstIgnitionTime = double.PositiveInfinity;
             _ignitionSerial++;
             UpdateActiveMask(true);
             RequestStats(true);

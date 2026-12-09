@@ -49,6 +49,26 @@ namespace FireCA
         static readonly int MapRetardantColorId = Shader.PropertyToID("_MapRetardantColor");
         static readonly int MapWaterColorId = Shader.PropertyToID("_MapWaterColor");
         static readonly int MapAlertColorId = Shader.PropertyToID("_MapAlertColor");
+
+        /// <summary>The ends of the color scale of the fire perimeter, m/s: 1 chain/h and 160 chains/h (decision D48).</summary>
+        public const float EdgeRateMinMps = 0.0055880f, EdgeRateMaxMps = 0.8940800f;
+
+        /// <summary>
+        /// The color of the fire perimeter for a rate of spread, as the Map Shader computes it: black for an edge
+        /// that does not move, then red, yellow, and white for the fastest edge. The color is linear.
+        /// </summary>
+        public static Color PerimeterColor(float rateMps)
+        {
+            float t = Mathf.Clamp01(Mathf.Log(Mathf.Max(rateMps, 1e-6f) / EdgeRateMinMps) / Mathf.Log(EdgeRateMaxMps / EdgeRateMinMps));
+            var red = new Color(0.80f, 0.03f, 0.02f);
+            var yellow = new Color(1f, 0.80f, 0.05f);
+            if (t < 1f / 3f) return Color.Lerp(Color.black, red, t * 3f);
+            if (t < 2f / 3f) return Color.Lerp(red, yellow, t * 3f - 1f);
+            return Color.Lerp(yellow, Color.white, t * 3f - 2f);
+        }
+
+        /// <summary>The rate of spread at a share of the color scale of the fire perimeter, m/s.</summary>
+        public static float EdgeRateAt(float share) => EdgeRateMinMps * Mathf.Pow(EdgeRateMaxMps / EdgeRateMinMps, share);
         static readonly int MapGhostColorId = Shader.PropertyToID("_MapGhostColor");
         static readonly int[] GhostIds = { Shader.PropertyToID("_MapGhost0"), Shader.PropertyToID("_MapGhost1"), Shader.PropertyToID("_MapGhost2") };
         Snapshots _snapshots;

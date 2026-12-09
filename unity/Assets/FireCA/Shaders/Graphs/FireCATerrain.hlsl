@@ -19,9 +19,11 @@
 // Luminance of the fire glow, in nits. The values are above the sunlit ground, so the glow triggers HDRP bloom.
 #define FIRECA_FLAME_NITS 160000.0
 #define FIRECA_EMBER_NITS 45000.0
-// The Arrival time Overlay has bands of 10 simulated minutes. The color map spans 36 bands (6 hours).
-#define FIRECA_ARRIVAL_BAND_S 600.0
-#define FIRECA_ARRIVAL_BANDS 36.0
+// The Arrival time Overlay has one color map from the first ignition to the Sim Clock value, and a line at each
+// 6 hours of the fire (docs/decisions.md, decision D48).
+#define FIRECA_ARRIVAL_LINE_S 21600.0
+// The shortest span of the color map of the Arrival time Overlay, s.
+#define FIRECA_ARRIVAL_MIN_SPAN_S 600.0
 
 #include "Assets/FireCA/Shaders/Compute/FireCACommon.hlsl"
 #include "Assets/FireCA/Shaders/Compute/Weather.hlsl"
@@ -30,6 +32,7 @@ Texture2D<float> _FireCA_Fuel;
 Texture2D<float4> _FireCA_Normal;
 Texture2D<float4> _FireCA_Slope;
 Texture2D<float> _FireCA_ArrivalTime;
+Texture2D<float> _FireCA_Enclosed;      // 1 in a cell with no fuel that the burned ground surrounds (decision D48)
 Texture2D<float4> _FireCA_SpreadA;
 Texture2D<float4> _FireCA_SpreadB;
 Texture2D<float> _FireCA_Elevation;
@@ -73,21 +76,36 @@ float3 FireCA_ColorMap(float t)
     return _FireCA_ColorMap.SampleLevel(fireca_linear_clamp_sampler, float2(saturate(t), 0.5), 0).rgb;
 }
 
-// The band of the Arrival time Overlay of a cell, or -1 when the cell is not ignited at the Sim Clock value.
-float FireCA_ArrivalBand(int2 cell, int cells)
+// The time from the first ignition to the ignition of a cell, s, or -1 when the cell is not ignited at the Sim Clock
+// value. _FireCA_FireParams.w is the time of the first ignition.
+float FireCA_ArrivalSinceStart(int2 cell, int cells)
 {
     cell = clamp(cell, 0, cells - 1);
     float arrival = _FireCA_ArrivalTime.Load(int3(cell, 0));
     if (arrival > 1.0e29 || arrival > _FireCA_FireParams.x)
         return -1.0;
-    return floor(arrival / FIRECA_ARRIVAL_BAND_S);
+    return max(arrival - _FireCA_FireParams.w, 0.0);
+}
+
+// The 6 hour period of the fire in which a cell ignited, or -1 when the cell is not ignited.
+float FireCA_ArrivalPeriod(int2 cell, int cells)
+{
+    float since = FireCA_ArrivalSinceStart(cell, cells);
+    return since < 0.0 ? -1.0 : floor(since / FIRECA_ARRIVAL_LINE_S);
+}
+
+// True in a cell with no fuel that the burned ground surrounds.
+bool FireCA_Enclosed(int2 cell)
+{
+    return _FireCA_Enclosed.Load(int3(cell, 0)) > 0.5;
 }
 
 // The Overlay layer of the terrain shader and of the Map Shader. The function blends the color of one Overlay over a
 // base color. scarWeight is the share of the burn scar that stays on show: the Arrival time Overlay replaces the scar.
 // arrowSpacingM is the spacing of the arrows of the Surface wind Overlay, m. The value 0 draws no arrows.
+// lineStepCells is one third of the width of a line of the Arrival time Overlay, in cells.
 void FireCA_ApplyOverlay(int overlay, float opacity, float2 worldXZ, int2 cell, int cells, float2 uv, uint fuel, float4 spreadB,
-    float arrowSpacingM, inout float3 color, out float scarWeight)
+    float arrowSpacingM, int lineStepCells, inout float3 color, out float scarWeight)
 {
     scarWeight = 1.0;
     if (overlay == FIRECA_OVERLAY_NONE)
@@ -172,21 +190,25 @@ void FireCA_ApplyOverlay(int overlay, float opacity, float2 worldXZ, int2 cell, 
         }
         else if (overlay == FIRECA_OVERLAY_ARRIVAL_TIME)
         {
-            // Bands of 10 simulated minutes, with a contour line at each band edge.
+            // One color map from the first ignition to the Sim Clock value, with a line where the fire was at each
+            // 6 hours (docs/decisions.md, decision D48).
             // The Overlay replaces the burn scar of an ignited cell (docs/decisions.md, decision D11).
-            float band = FireCA_ArrivalBand(cell, cells);
-            if (band >= 0.0)
+            float since = FireCA_ArrivalSinceStart(cell, cells);
+            if (since >= 0.0)
             {
-                overlayColor = FireCA_ColorMap(fmod(band, FIRECA_ARRIVAL_BANDS) / (FIRECA_ARRIVAL_BANDS - 1.0));
-                // The contour line is 3 cells wide, so the line stays visible from the Top Down preset.
+                float span = max(_FireCA_FireParams.x - _FireCA_FireParams.w, FIRECA_ARRIVAL_MIN_SPAN_S);
+                overlayColor = FireCA_ColorMap(since / span);
+                float period = floor(since / FIRECA_ARRIVAL_LINE_S);
+                // The line is 3 steps wide, so the line stays visible from the Top Down preset.
                 bool edge = false;
-                for (int reach = 1; reach <= 3; reach++)
+                for (int k = 1; k <= 3; k++)
                 {
+                    int reach = k * max(lineStepCells, 1);
                     edge = edge
-                        || FireCA_ArrivalBand(cell + int2(reach, 0), cells) > band
-                        || FireCA_ArrivalBand(cell + int2(-reach, 0), cells) > band
-                        || FireCA_ArrivalBand(cell + int2(0, reach), cells) > band
-                        || FireCA_ArrivalBand(cell + int2(0, -reach), cells) > band;
+                        || FireCA_ArrivalPeriod(cell + int2(reach, 0), cells) > period
+                        || FireCA_ArrivalPeriod(cell + int2(-reach, 0), cells) > period
+                        || FireCA_ArrivalPeriod(cell + int2(0, reach), cells) > period
+                        || FireCA_ArrivalPeriod(cell + int2(0, -reach), cells) > period;
                 }
                 if (edge)
                     overlayColor *= 0.15;
@@ -278,7 +300,7 @@ void FireCATerrain_float(float3 PositionWS, out float3 BaseColor, out float3 Nor
     int overlay = (int)round(_FireCA_OverlayParams.x);
     float opacity = saturate(_FireCA_OverlayParams.y);
     float scarWeight;
-    FireCA_ApplyOverlay(overlay, opacity, PositionWS.xz, cell, cells, uv, fuel, spreadB, 128.0, color, scarWeight);
+    FireCA_ApplyOverlay(overlay, opacity, PositionWS.xz, cell, cells, uv, fuel, spreadB, 128.0, 1, color, scarWeight);
 
     // The Treatment (docs/07-suppression-spotting.md): a Fireline is a strip of bare soil, retardant is red, and
     // water darkens the ground.
@@ -299,6 +321,11 @@ void FireCATerrain_float(float3 PositionWS, out float3 BaseColor, out float3 Nor
         float3 scar = lerp(charColor, ashColor, saturate((age - sourceHold) / 300.0));
         float charred = saturate(age / max(residence, 1.0));
         color = lerp(color, scar, charred * scarWeight);
+    }
+    else if (FireCA_Enclosed(cell))
+    {
+        // A cell with no fuel that the burned ground surrounds draws as burned (decision D48).
+        color = lerp(color, float3(0.20, 0.19, 0.18) * (0.85 + 0.3 * coarse), scarWeight);
     }
 
     // Layer 4: fire glow. A flaming cell emits with an intensity that rises with the head flame length.

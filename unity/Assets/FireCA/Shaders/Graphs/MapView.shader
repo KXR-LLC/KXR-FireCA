@@ -20,6 +20,10 @@ Shader "FireCA/MapView"
 
             #include "Assets/FireCA/Shaders/Graphs/FireCATerrain.hlsl"
 
+            // The ends of the color scale of the fire perimeter, m/s: 1 chain/h and 160 chains/h (MapView.cs holds the same values).
+            #define MAP_EDGE_RATE_MIN 0.0055880
+            #define MAP_EDGE_RATE_MAX 0.8940800
+
             float4 _MapView;        // center X (m), center Z (m), meters per pixel
             float4 _MapSize;        // width and height of the target, pixels
             float4 _MapLayers;      // x: contour lines on, y: spacing of the wind arrows (m, 0 is off), z: Map Overlay id, w: Map Overlay opacity
@@ -59,11 +63,74 @@ Shader "FireCA/MapView"
                 return o;
             }
 
+            // True in a burned cell: an ignited cell, or a cell with no fuel that the burned ground surrounds (decision D48).
             bool MapIgnited(float2 world, int cells)
             {
                 int2 cell = clamp(int2(floor(world / _FireCA_GridParams.y)), 0, cells - 1);
                 float arrival = _FireCA_ArrivalTime.Load(int3(cell, 0));
-                return arrival < 1.0e29 && arrival <= _FireCA_FireParams.x;
+                return (arrival < 1.0e29 && arrival <= _FireCA_FireParams.x) || FireCA_Enclosed(cell);
+            }
+
+            // The Arrival Time of a cell, or -1 when the cell is not ignited at the Sim Clock value.
+            float MapArrival(int2 cell, int cells)
+            {
+                float arrival = _FireCA_ArrivalTime.Load(int3(clamp(cell, 0, cells - 1), 0));
+                return (arrival < 1.0e29 && arrival <= _FireCA_FireParams.x) ? arrival : -1.0;
+            }
+
+            // The rate of spread of the fire edge near a point, m/s (docs/decisions.md, decision D48). The edge cell
+            // is the newest ignited cell within 1 pixel. The rate is the cell size over the gradient of the Arrival
+            // Time at the edge cell. An edge that stopped has an old edge cell, so the age of the edge cell limits
+            // the rate, and an edge cell that is no longer a source has the rate 0.
+            float MapEdgeRate(float2 world, int cells)
+            {
+                float cellSize = _FireCA_GridParams.y;
+                float mpp = _MapView.z;
+                const float2 dirs[9] =
+                {
+                    float2(0.0, 0.0), float2(1.0, 0.0), float2(-1.0, 0.0), float2(0.0, 1.0), float2(0.0, -1.0),
+                    float2(0.7071, 0.7071), float2(-0.7071, 0.7071), float2(0.7071, -0.7071), float2(-0.7071, -0.7071),
+                };
+                int2 edge = int2(0, 0);
+                float newest = -1.0;
+                for (int k = 0; k < 9; k++)
+                {
+                    int2 cell = clamp(int2(floor((world + dirs[k] * max(mpp, cellSize)) / cellSize)), 0, cells - 1);
+                    float arrival = MapArrival(cell, cells);
+                    if (arrival > newest)
+                    {
+                        newest = arrival;
+                        edge = cell;
+                    }
+                }
+                if (newest < 0.0)
+                    return 0.0;
+                float age = _FireCA_FireParams.x - newest;
+                if (age > _FireCA_FireParams.y)
+                    return 0.0;
+                int reach = max(1, (int)round(mpp / cellSize));
+                float east = MapArrival(edge + int2(reach, 0), cells), west = MapArrival(edge + int2(-reach, 0), cells);
+                float north = MapArrival(edge + int2(0, reach), cells), south = MapArrival(edge + int2(0, -reach), cells);
+                // A central difference where both neighbors are ignited, and a difference to the ignited neighbor otherwise.
+                float gx = (east >= 0.0 && west >= 0.0) ? 0.5 * (east - west) : (east >= 0.0 ? east - newest : (west >= 0.0 ? newest - west : 0.0));
+                float gz = (north >= 0.0 && south >= 0.0) ? 0.5 * (north - south) : (north >= 0.0 ? north - newest : (south >= 0.0 ? newest - south : 0.0));
+                float distance = reach * cellSize;
+                float rate = distance / max(length(float2(gx, gz)), distance / MAP_EDGE_RATE_MAX);
+                return min(rate, 3.0 * max(mpp, cellSize) / max(age, 1.0e-3));
+            }
+
+            // The color of the fire perimeter for a rate of spread: black for an edge that does not move, then red,
+            // yellow, and white for the fastest edge. The scale is logarithmic from 1 chain/h to 160 chains/h.
+            float3 MapEdgeColor(float rate)
+            {
+                float t = saturate(log(max(rate, 1.0e-6) / MAP_EDGE_RATE_MIN) / log(MAP_EDGE_RATE_MAX / MAP_EDGE_RATE_MIN));
+                const float3 red = float3(0.80, 0.03, 0.02);
+                const float3 yellow = float3(1.0, 0.80, 0.05);
+                if (t < 1.0 / 3.0)
+                    return lerp(float3(0.0, 0.0, 0.0), red, t * 3.0);
+                if (t < 2.0 / 3.0)
+                    return lerp(red, yellow, t * 3.0 - 1.0);
+                return lerp(yellow, float3(1.0, 1.0, 1.0), t * 3.0 - 2.0);
             }
 
             // True when the fire state at one of 8 points at a distance (pixels) differs from the state at the center.
@@ -156,7 +223,9 @@ Shader "FireCA/MapView"
 
                 // Layer 3: the Map Overlay. Layer 10 draws the arrows, so the Overlay draws none.
                 float scarWeight;
-                FireCA_ApplyOverlay((int)round(_MapLayers.z), saturate(_MapLayers.w), world, cell, cells, uv, fuel, spreadB, 0.0, color, scarWeight);
+                // A line of the Arrival time Overlay is 3 pixels wide, and not less than 3 cells.
+                int lineStep = max(1, (int)round(mpp / cellSize));
+                FireCA_ApplyOverlay((int)round(_MapLayers.z), saturate(_MapLayers.w), world, cell, cells, uv, fuel, spreadB, 0.0, lineStep, color, scarWeight);
 
                 // Layer 4: contour lines. A thin line each 20 m and a thicker line each 100 m.
                 if (_MapLayers.x > 0.5)
@@ -181,6 +250,11 @@ Shader "FireCA/MapView"
                     if (age < spreadB.y)
                         color = _MapFireColor.rgb;
                 }
+                else if (FireCA_Enclosed(cell))
+                {
+                    // A cell with no fuel that the burned ground surrounds draws as burned (decision D48).
+                    color = lerp(color, float3(0.004, 0.004, 0.004), 0.55);
+                }
 
                 // The fills of a Prediction: hit (solid), over (hatch), and under (dots).
                 if (_MapScore.x > 0.5)
@@ -198,11 +272,12 @@ Shader "FireCA/MapView"
                     color = lerp(color, _MapTeamColor.rgb, pattern);
                 }
 
-                // Layer 7: the fire perimeter. A white line 3 pixels wide: 2 pixels on the fire side of the border
-                // and 1 pixel on the other side. A dark edge 1 pixel wide is on each side of the line.
+                // Layer 7: the fire perimeter. A line 3 pixels wide: 2 pixels on the fire side of the border and 1 pixel
+                // on the other side. The color of the line is the rate of spread of the fire edge (decision D48).
+                // A dark edge 1 pixel wide is on each side of the line.
                 bool here = MapIgnited(world, cells);
                 if (MapBorderWithin(world, here ? 2.0 : 1.0, here, cells))
-                    color = float3(1.0, 1.0, 1.0);
+                    color = MapEdgeColor(MapEdgeRate(world, cells));
                 else if (MapBorderWithin(world, here ? 3.0 : 2.0, here, cells))
                     color = float3(0.01, 0.01, 0.012);
 

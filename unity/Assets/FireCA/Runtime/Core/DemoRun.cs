@@ -41,7 +41,7 @@ namespace FireCA
             new Beat("Beat 3", 90.0 * 60.0, 60f, 2, Overlays.NoneName,
                 "13:40 to 14:30 at 60x. The fire climbs the chute, and the plume attaches to the slope."),
             new Beat("Beat 4", 240.0 * 60.0, 240f, 3, "Arrival time",
-                "14:30 to 17:00 at 240x. The whole burn in bands of 10 minutes, and the Stats HUD numbers.", false),
+                "14:30 to 17:00 at 240x. The whole burn in the colors of its arrival time, and the Stats HUD numbers.", false),
         };
 
         public enum State { Idle, SpinUp, Running, Done }
